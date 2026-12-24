@@ -1,0 +1,9 @@
+* text=auto eol=lf
+*.bin binary
+*.flac binary
+*.webp binary
+*.png binary
+# Desenhos embutidos e dados do jogo: não contam como código
+desenho/amplo_rostos.py linguist-generated
+jogo/** linguist-vendored
+teste/gabarito/** linguist-generated
