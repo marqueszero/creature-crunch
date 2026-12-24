@@ -1,0 +1,13 @@
+# O que cada um faz em casa: o disco, a conversão e os testes
+/dados/
+*.mp4
+dist/
+*.iso
+*.ISO
+
+node_modules/
+__pycache__/
+.venv/
+*.trava
+*.log
+.DS_Store

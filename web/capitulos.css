@@ -1,0 +1,57 @@
+/* A tela dos capítulos e o «anterior» e «próximo». */
+#capitulos { position: fixed; inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; min-width: 0; margin: 0; padding: 0; border: 0; border-radius: 0; background: #1b1036; overflow: hidden;
+  --l: min(78vw, 74dvh, 900px) }
+#capitulos::backdrop { background: none }
+#capitulos button { font: inherit; color: inherit; background: none; border: 0; border-radius: 18px; padding: 0 }
+#capitulos svg, #passeio svg { width: 24px; height: 24px; display: block }
+.luz { position: absolute; inset: -12%; background-size: 100% 100%; opacity: 0; transition: opacity .6s; filter: blur(34px) saturate(1.7) brightness(.55) }
+.luz.acesa { opacity: 1 }
+#capitulos .rolo { position: absolute; inset: 0; overflow: hidden auto; overscroll-behavior: contain; touch-action: pan-x pan-y; scrollbar-width: none; padding-bottom: max(28px, env(safe-area-inset-bottom)) }
+.rolo::-webkit-scrollbar, .trilho::-webkit-scrollbar { display: none }
+#capitulos header { position: absolute; inset: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) auto max(14px, env(safe-area-inset-left)); display: flex; justify-content: space-between; align-items: center; pointer-events: none }
+#capitulos header button { pointer-events: auto; min-height: 46px; background: rgb(12 6 32 / .55); border-radius: 999px }
+#capitulos .fechar { width: 46px; display: grid; place-items: center; margin-left: auto }
+#capitulos .meu { padding: 0 1.2em; color: var(--fundo); background: var(--lima) }
+
+.faixa { position: relative }
+.trilho { position: relative; display: flex; gap: clamp(12px, 2.4vw, 34px); overflow: auto hidden; scroll-snap-type: x mandatory; scrollbar-width: none; touch-action: pan-x pan-y;
+  padding: max(72px, calc(env(safe-area-inset-top) + 62px)) calc(50vw - var(--l) / 2) 14px }
+#capitulos .cap { flex: none; width: var(--l); scroll-snap-align: center; display: grid; gap: 12px; justify-items: center; align-content: start; opacity: .5; transform: scale(.93); transition: transform .3s, opacity .3s }
+#capitulos .cap.meio { opacity: 1; transform: none }
+.cap img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 18px; background: var(--luz) center / 100% 100%; box-shadow: 0 18px 50px rgb(0 0 0 / .45); display: block }
+.cap span { font-size: clamp(1.35rem, 3.4vw, 2.1rem); line-height: 1.1; font-weight: 800; text-shadow: 0 2px 14px rgb(0 0 0 / .55) }
+#capitulos button:focus-visible { outline: none }
+#capitulos button:focus-visible img, #capitulos .cap[aria-current] img { outline: 4px solid var(--lima); outline-offset: 3px }
+#capitulos header button:focus-visible { outline: 3px solid var(--lima); outline-offset: 3px }
+#capitulos .escolhido img { animation: chama .7s ease-in-out infinite alternate }
+@keyframes chama { to { filter: brightness(1.25); scale: 1.02 } }
+#capitulos.indo :is(.cap, li):not(:has(.escolhido), .escolhido) { opacity: .35 }
+
+.lado { display: none }
+@media (hover: hover) {
+  #capitulos .lado { position: absolute; top: calc(50% + 12px); display: grid; place-items: center; width: 54px; height: 54px; border-radius: 50%; background: rgb(12 6 32 / .6) }
+  #capitulos .lado.antes { left: max(16px, calc(50vw - var(--l) / 2 - 86px)) }
+  #capitulos .lado.depois { right: max(16px, calc(50vw - var(--l) / 2 - 86px)) }
+  #capitulos .lado:hover { background: rgb(12 6 32 / .85) }
+  .lado:disabled { visibility: hidden }
+  .cap:hover img { filter: brightness(1.07) }
+}
+.depois svg { rotate: 180deg }
+
+.momentos { list-style: none; margin: 14px auto 0; padding: 0 max(18px, env(safe-area-inset-right)) 0 max(18px, env(safe-area-inset-left)); max-width: 1180px; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(150px, 28vw), 1fr)); gap: 16px 14px }
+.momentos button { width: 100%; display: grid; gap: 7px; text-align: center; align-content: start }
+.momentos img { width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 12px; background: rgb(255 255 255 / .1); display: block; box-shadow: 0 6px 18px rgb(0 0 0 / .3) }
+.momentos span { font-size: .84rem; line-height: 1.2; font-weight: 600; text-shadow: 0 1px 6px rgb(0 0 0 / .6); text-wrap: balance }
+#capitulos .momentos button[aria-current] img { outline: 3px solid var(--lima); outline-offset: 2px }
+@media (hover: hover) { .momentos button:hover img { filter: brightness(1.1) } }
+@media (max-height: 460px) { #capitulos { --l: min(60vw, 80dvh) } .trilho { padding-top: 14px } .cap { gap: 6px } #capitulos .lado { top: calc(50% - 40px) } }
+
+/* No jogo: nos cantos de baixo, fora do palco (principal.js deixa o lugar quando a tela não tem sobra). */
+#passeio { position: fixed; inset: auto max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)); display: flex; justify-content: space-between; align-items: center; gap: 10px; pointer-events: none }
+#passeio[hidden] { display: none }
+#passeio button { pointer-events: auto; min-height: 46px; padding: 0; color: var(--claro); background: rgb(59 29 143 / .88) }
+#passeio :is(.antes, .depois) { flex: none; width: 46px; display: grid; place-items: center }
+#passeio button:disabled { visibility: hidden }
+#passeio .onde { display: none; padding: 0 1.1em; font-size: .9rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.passeio-embaixo #passeio .onde { display: block }
+.passeando #pular { display: none }

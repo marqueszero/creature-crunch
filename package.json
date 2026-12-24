@@ -1,0 +1,33 @@
+{
+  "name": "creature-crunch-remake",
+  "version": "1.0.0",
+  "description": "Creature Crunch (1996), remade for the browser with high resolution art. The whole game, playable. Fan project.",
+  "private": true,
+  "type": "module",
+  "homepage": "https://creaturecrunch.x9kqz.uk",
+  "repository": "github:marqueszero/creature-crunch",
+  "license": "SEE LICENSE IN README.md",
+  "keywords": ["creature-crunch", "criatura-crunch", "point-and-click", "adventure-game", "remake", "remaster", "game-preservation"],
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "start": "node jogar.mjs",
+    "converter": "npm run converter:roteiro && npm run converter:midia && npm run converter:cursores && npm run converter:capa",
+    "converter:roteiro": "node conversor/roteiro.mjs",
+    "converter:midia": "node conversor/midia.mjs --processos 8",
+    "converter:cursores": "node conversor/cursores.mjs",
+    "converter:capa": "node conversor/capa.mjs",
+    "converter:confere": "node conversor/midia-confere.mjs --processos 8",
+    "converter:ingles": "node conversor/idioma.mjs --processos 8",
+    "capitulos": "node ferramentas/capitulos.mjs",
+    "jogar": "node teste/servir.mjs 8899",
+    "navegador": "playwright install chromium-headless-shell",
+    "teste": "npm run teste:roteiro && npm run teste:partida && npm run teste:gabarito",
+    "teste:roteiro": "node teste/roteiro.mjs",
+    "teste:partida": "node teste/partida.mjs --como-1996",
+    "teste:gabarito": "node teste/partida.mjs",
+    "teste:pagina": "node teste/pagina.mjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.50.0"
+  }
+}

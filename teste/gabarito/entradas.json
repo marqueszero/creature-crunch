@@ -1,0 +1,2563 @@
+{
+  "actions" : [
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Brian",
+          "handler" : "Clicked",
+          "scenario" : "Lab"
+        },
+        "hitActor" : "Brian",
+        "scene" : "Lab"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 378,
+        "y" : 292
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Busen Burner",
+          "handler" : "Clicked",
+          "scenario" : "Lab"
+        },
+        "hitActor" : "Busen Burner",
+        "scene" : "Lab"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 474,
+        "y" : 268
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "button",
+          "handler" : "Clicked",
+          "scenario" : "Lab"
+        },
+        "hitActor" : "button",
+        "scene" : "Lab"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 369,
+        "y" : 295
+      }
+    },
+    {
+      "button" : "right",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Wesley - Home",
+          "handler" : "RightClicked",
+          "scenario" : "Lab Closet"
+        },
+        "hitActor" : "Wesley - Home",
+        "scene" : "Lab Closet"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 190,
+        "y" : 265
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Burner",
+          "handler" : "Clicked",
+          "scenario" : "Inventory"
+        },
+        "hitActor" : "Burner",
+        "scene" : "Inventory"
+      },
+      "item" : "Burner",
+      "kind" : "inventory",
+      "point" : {
+        "x" : 423,
+        "y" : 210
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Door",
+          "handler" : "Clicked",
+          "scenario" : "Lab Closet"
+        },
+        "hitActor" : "Door",
+        "scene" : "Lab Closet"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 289,
+        "y" : 145
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Overlay - Stairs",
+          "handler" : "Clicked",
+          "scenario" : "Hall 1"
+        },
+        "hitActor" : "Overlay - Stairs",
+        "scene" : "Hall 1"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 190,
+        "y" : 149
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Door2",
+          "handler" : "Clicked",
+          "scenario" : "Hall 2"
+        },
+        "hitActor" : "Door2",
+        "scene" : "Hall 2"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 464,
+        "y" : 217
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Mouse trap",
+          "handler" : "Clicked",
+          "scenario" : "Hall Closet"
+        },
+        "hitActor" : "Mouse trap",
+        "scene" : "Hall Closet"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 176,
+        "y" : 429
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Door",
+          "handler" : "Clicked",
+          "scenario" : "Hall Closet"
+        },
+        "hitActor" : "Door",
+        "scene" : "Hall Closet"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 178,
+        "y" : 91
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "doorway",
+          "handler" : "Clicked",
+          "scenario" : "Hall 2"
+        },
+        "hitActor" : "doorway",
+        "scene" : "Hall 2"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 114,
+        "y" : 77
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Overlay - Bottle",
+          "handler" : "Clicked",
+          "scenario" : "Bedroom"
+        },
+        "hitActor" : "Overlay - Bottle",
+        "scene" : "Bedroom"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 381,
+        "y" : 260
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Hall Door",
+          "handler" : "Clicked",
+          "scenario" : "Bedroom"
+        },
+        "hitActor" : "Hall Door",
+        "scene" : "Bedroom"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 561,
+        "y" : 187
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Stair Overlay",
+          "handler" : "Clicked",
+          "scenario" : "Hall 2"
+        },
+        "hitActor" : "Stair Overlay",
+        "scene" : "Hall 2"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 190,
+        "y" : 149
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Door1",
+          "handler" : "Clicked",
+          "scenario" : "Hall 3"
+        },
+        "hitActor" : "Door1",
+        "scene" : "Hall 3"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 595,
+        "y" : 36
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Toilet Paper",
+          "handler" : "Clicked",
+          "scenario" : "Bedroom 1 Closet"
+        },
+        "hitActor" : "Toilet Paper",
+        "scene" : "Bedroom 1 Closet"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 492,
+        "y" : 126
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "doorway",
+          "handler" : "Clicked",
+          "scenario" : "Bedroom 1 Closet"
+        },
+        "hitActor" : "doorway",
+        "scene" : "Bedroom 1 Closet"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 156,
+        "y" : 82
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Door3",
+          "handler" : "Clicked",
+          "scenario" : "Hall 3"
+        },
+        "hitActor" : "Door3",
+        "scene" : "Hall 3"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 305,
+        "y" : 221
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Camcorder",
+          "handler" : "Clicked",
+          "scenario" : "Bedroom 2"
+        },
+        "hitActor" : "Camcorder",
+        "scene" : "Bedroom 2"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 278,
+        "y" : 257
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "DoorCloset",
+          "handler" : "Clicked",
+          "scenario" : "Bedroom 2"
+        },
+        "hitActor" : "DoorCloset",
+        "scene" : "Bedroom 2"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 70,
+        "y" : 187
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Keys",
+          "handler" : "Clicked",
+          "scenario" : "Bedroom 2 Closet"
+        },
+        "hitActor" : "Keys",
+        "scene" : "Bedroom 2 Closet"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 337,
+        "y" : 103
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Passage",
+          "handler" : "Clicked",
+          "scenario" : "Bedroom 2 Closet"
+        },
+        "hitActor" : "Passage",
+        "scene" : "Bedroom 2 Closet"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 186,
+        "y" : 191
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Mouse",
+          "handler" : "Clicked",
+          "scenario" : "Library"
+        },
+        "hitActor" : "Mouse",
+        "scene" : "Library"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 595,
+        "y" : 99
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Trap Door Exit",
+          "handler" : "Clicked",
+          "scenario" : "Library"
+        },
+        "hitActor" : "Trap Door Exit",
+        "scene" : "Library"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 42,
+        "y" : 385
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "doorway",
+          "handler" : "Clicked",
+          "scenario" : "Bedroom 2 Closet"
+        },
+        "hitActor" : "doorway",
+        "scene" : "Bedroom 2 Closet"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 374,
+        "y" : 97
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "DoorBathroom",
+          "handler" : "Clicked",
+          "scenario" : "Bedroom 2"
+        },
+        "hitActor" : "DoorBathroom",
+        "scene" : "Bedroom 2"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 424,
+        "y" : 199
+      }
+    },
+    {
+      "button" : "right",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Home Position Wesley",
+          "handler" : "RightClicked",
+          "scenario" : "Bathroom"
+        },
+        "hitActor" : "Home Position Wesley",
+        "scene" : "Bathroom"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 120,
+        "y" : 321
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "ToiletPaper",
+          "handler" : "Clicked",
+          "scenario" : "Inventory"
+        },
+        "hitActor" : "ToiletPaper",
+        "scene" : "Inventory"
+      },
+      "item" : "ToiletPaper",
+      "kind" : "inventory",
+      "point" : {
+        "x" : 111,
+        "y" : 9
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "doorway",
+          "handler" : "Clicked",
+          "scenario" : "Bathroom"
+        },
+        "hitActor" : "doorway",
+        "scene" : "Bathroom"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 28,
+        "y" : 130
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Door - Hall",
+          "handler" : "Clicked",
+          "scenario" : "Bedroom 2"
+        },
+        "hitActor" : "Door - Hall",
+        "scene" : "Bedroom 2"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 626,
+        "y" : 188
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Door2",
+          "handler" : "Clicked",
+          "scenario" : "Hall 3"
+        },
+        "hitActor" : "Door2",
+        "scene" : "Hall 3"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 464,
+        "y" : 217
+      }
+    },
+    {
+      "button" : "right",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Wesley",
+          "handler" : "RightClicked",
+          "scenario" : "Trophy Room"
+        },
+        "hitActor" : "Wesley",
+        "scene" : "Trophy Room"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 153,
+        "y" : 291
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "MouseTrap",
+          "handler" : "Clicked",
+          "scenario" : "Inventory"
+        },
+        "hitActor" : "MouseTrap",
+        "scene" : "Inventory"
+      },
+      "item" : "MouseTrap",
+      "kind" : "inventory",
+      "point" : {
+        "x" : 600,
+        "y" : 10
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "doorway",
+          "handler" : "Clicked",
+          "scenario" : "Trophy Room"
+        },
+        "hitActor" : "doorway",
+        "scene" : "Trophy Room"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 75,
+        "y" : 124
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "stairs",
+          "handler" : "Clicked",
+          "scenario" : "Hall 3"
+        },
+        "hitActor" : "stairs",
+        "scene" : "Hall 3"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 22,
+        "y" : 32
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Door3",
+          "handler" : "Clicked",
+          "scenario" : "Hall 2"
+        },
+        "hitActor" : "Door3",
+        "scene" : "Hall 2"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 376,
+        "y" : 262
+      }
+    },
+    {
+      "button" : "right",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Wesley",
+          "handler" : "RightClicked",
+          "scenario" : "Ante Room"
+        },
+        "hitActor" : "Wesley",
+        "scene" : "Ante Room"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 553,
+        "y" : 320
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Keys",
+          "handler" : "Clicked",
+          "scenario" : "Inventory"
+        },
+        "hitActor" : "Keys",
+        "scene" : "Inventory"
+      },
+      "item" : "Keys",
+      "kind" : "inventory",
+      "point" : {
+        "x" : 282,
+        "y" : 154
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "doorway",
+          "handler" : "Clicked",
+          "scenario" : "Ante Room"
+        },
+        "hitActor" : "doorway",
+        "scene" : "Ante Room"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 114,
+        "y" : 179
+      }
+    },
+    {
+      "button" : "right",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Wesley",
+          "handler" : "RightClicked",
+          "scenario" : "Foyer"
+        },
+        "hitActor" : "Wesley",
+        "scene" : "Foyer"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 356,
+        "y" : 315
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "FakeMouse",
+          "handler" : "Clicked",
+          "scenario" : "Inventory"
+        },
+        "hitActor" : "FakeMouse",
+        "scene" : "Inventory"
+      },
+      "item" : "FakeMouse",
+      "kind" : "inventory",
+      "point" : {
+        "x" : 407,
+        "y" : 373
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "handler" : "Clicked",
+          "scenario" : "Foyer"
+        },
+        "scene" : "Foyer"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 0,
+        "y" : 0
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Off Screen",
+          "handler" : "Clicked",
+          "scenario" : "Ante Room"
+        },
+        "hitActor" : "Off Screen",
+        "scene" : "Ante Room"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 588,
+        "y" : 0
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "DoorDining",
+          "handler" : "Clicked",
+          "scenario" : "Hall 2"
+        },
+        "hitActor" : "DoorDining",
+        "scene" : "Hall 2"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 305,
+        "y" : 222
+      }
+    },
+    {
+      "button" : "right",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Wesley",
+          "handler" : "RightClicked",
+          "scenario" : "Dining Room"
+        },
+        "hitActor" : "Wesley",
+        "scene" : "Dining Room"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 492,
+        "y" : 279
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Camcorder",
+          "handler" : "Clicked",
+          "scenario" : "Inventory"
+        },
+        "hitActor" : "Camcorder",
+        "scene" : "Inventory"
+      },
+      "item" : "Camcorder",
+      "kind" : "inventory",
+      "point" : {
+        "x" : 402,
+        "y" : 152
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "HP - Hairball",
+          "handler" : "Clicked",
+          "scenario" : "Dining Room"
+        },
+        "hitActor" : "HP - Hairball",
+        "scene" : "Dining Room"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 304,
+        "y" : 330
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "DoorHall",
+          "handler" : "Clicked",
+          "scenario" : "Dining Room"
+        },
+        "hitActor" : "DoorHall",
+        "scene" : "Dining Room"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 561,
+        "y" : 193
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Door2",
+          "handler" : "Clicked",
+          "scenario" : "Hall 2"
+        },
+        "hitActor" : "Door2",
+        "scene" : "Hall 2"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 464,
+        "y" : 217
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Lantern",
+          "handler" : "Clicked",
+          "scenario" : "Hall Closet"
+        },
+        "hitActor" : "Lantern",
+        "scene" : "Hall Closet"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 266,
+        "y" : 7
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Lantern",
+          "handler" : "Clicked",
+          "scenario" : "Hall Closet"
+        },
+        "hitActor" : "Lantern",
+        "scene" : "Hall Closet"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 266,
+        "y" : 7
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Door",
+          "handler" : "Clicked",
+          "scenario" : "Hall Closet"
+        },
+        "hitActor" : "Door",
+        "scene" : "Hall Closet"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 178,
+        "y" : 91
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Stair Overlay",
+          "handler" : "Clicked",
+          "scenario" : "Hall 2"
+        },
+        "hitActor" : "Stair Overlay",
+        "scene" : "Hall 2"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 190,
+        "y" : 149
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Door3",
+          "handler" : "Clicked",
+          "scenario" : "Hall 3"
+        },
+        "hitActor" : "Door3",
+        "scene" : "Hall 3"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 305,
+        "y" : 221
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "DoorCloset",
+          "handler" : "Clicked",
+          "scenario" : "Bedroom 2"
+        },
+        "hitActor" : "DoorCloset",
+        "scene" : "Bedroom 2"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 70,
+        "y" : 187
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Passage",
+          "handler" : "Clicked",
+          "scenario" : "Bedroom 2 Closet"
+        },
+        "hitActor" : "Passage",
+        "scene" : "Bedroom 2 Closet"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 186,
+        "y" : 191
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Book 1 - Held",
+          "handler" : "Clicked",
+          "scenario" : "Library"
+        },
+        "hitActor" : "Book 1 - Held",
+        "scene" : "Library"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 539,
+        "y" : 321
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Book 1 - Held",
+          "handler" : "Clicked",
+          "scenario" : "Library"
+        },
+        "hitActor" : "Book 1 - Held",
+        "scene" : "Library"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 539,
+        "y" : 321
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Book 1 - Held",
+          "handler" : "Clicked",
+          "scenario" : "Library"
+        },
+        "hitActor" : "Book 1 - Held",
+        "scene" : "Library"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 539,
+        "y" : 321
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "handler" : "Clicked",
+          "scenario" : "Library"
+        },
+        "scene" : "Library"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 0,
+        "y" : 0
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Trap Door Exit",
+          "handler" : "Clicked",
+          "scenario" : "Library"
+        },
+        "hitActor" : "Trap Door Exit",
+        "scene" : "Library"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 42,
+        "y" : 385
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "doorway",
+          "handler" : "Clicked",
+          "scenario" : "Bedroom 2 Closet"
+        },
+        "hitActor" : "doorway",
+        "scene" : "Bedroom 2 Closet"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 374,
+        "y" : 97
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Door - Hall",
+          "handler" : "Clicked",
+          "scenario" : "Bedroom 2"
+        },
+        "hitActor" : "Door - Hall",
+        "scene" : "Bedroom 2"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 626,
+        "y" : 188
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "stairs",
+          "handler" : "Clicked",
+          "scenario" : "Hall 3"
+        },
+        "hitActor" : "stairs",
+        "scene" : "Hall 3"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 22,
+        "y" : 32
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "DoorDining",
+          "handler" : "Clicked",
+          "scenario" : "Hall 2"
+        },
+        "hitActor" : "DoorDining",
+        "scene" : "Hall 2"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 305,
+        "y" : 222
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "KitchenDoor",
+          "handler" : "Clicked",
+          "scenario" : "Dining Room"
+        },
+        "hitActor" : "KitchenDoor",
+        "scene" : "Dining Room"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 12,
+        "y" : 193
+      }
+    },
+    {
+      "button" : "right",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Wesley",
+          "handler" : "RightClicked",
+          "scenario" : "Kitchen"
+        },
+        "hitActor" : "Wesley",
+        "scene" : "Kitchen"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 480,
+        "y" : 282
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Book",
+          "handler" : "Clicked",
+          "scenario" : "Inventory"
+        },
+        "hitActor" : "Book",
+        "scene" : "Inventory"
+      },
+      "item" : "Book",
+      "kind" : "inventory",
+      "point" : {
+        "x" : 397,
+        "y" : 11
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Food",
+          "handler" : "Clicked",
+          "scenario" : "Kitchen"
+        },
+        "hitActor" : "Food",
+        "scene" : "Kitchen"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 200,
+        "y" : 374
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Door",
+          "handler" : "Clicked",
+          "scenario" : "Kitchen"
+        },
+        "hitActor" : "Door",
+        "scene" : "Kitchen"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 506,
+        "y" : 109
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "DoorHall",
+          "handler" : "Clicked",
+          "scenario" : "Dining Room"
+        },
+        "hitActor" : "DoorHall",
+        "scene" : "Dining Room"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 561,
+        "y" : 193
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Door3",
+          "handler" : "Clicked",
+          "scenario" : "Hall 2"
+        },
+        "hitActor" : "Door3",
+        "scene" : "Hall 2"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 376,
+        "y" : 262
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "doorway",
+          "handler" : "Clicked",
+          "scenario" : "Ante Room"
+        },
+        "hitActor" : "doorway",
+        "scene" : "Ante Room"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 114,
+        "y" : 179
+      }
+    },
+    {
+      "button" : "right",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Wesley",
+          "handler" : "RightClicked",
+          "scenario" : "Foyer"
+        },
+        "hitActor" : "Wesley",
+        "scene" : "Foyer"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 356,
+        "y" : 315
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "CatFood",
+          "handler" : "Clicked",
+          "scenario" : "Inventory"
+        },
+        "hitActor" : "CatFood",
+        "scene" : "Inventory"
+      },
+      "item" : "CatFood",
+      "kind" : "inventory",
+      "point" : {
+        "x" : 395,
+        "y" : 32
+      }
+    },
+    {
+      "button" : "right",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Wesley",
+          "handler" : "RightClicked",
+          "scenario" : "Foyer"
+        },
+        "hitActor" : "Wesley",
+        "scene" : "Foyer"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 356,
+        "y" : 315
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "HairBall",
+          "handler" : "Clicked",
+          "scenario" : "Inventory"
+        },
+        "hitActor" : "HairBall",
+        "scene" : "Inventory"
+      },
+      "item" : "HairBall",
+      "kind" : "inventory",
+      "point" : {
+        "x" : 20,
+        "y" : 160
+      }
+    },
+    {
+      "button" : "right",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Wesley",
+          "handler" : "RightClicked",
+          "scenario" : "Foyer"
+        },
+        "hitActor" : "Wesley",
+        "scene" : "Foyer"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 356,
+        "y" : 315
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "BellBall",
+          "handler" : "Clicked",
+          "scenario" : "Inventory"
+        },
+        "hitActor" : "BellBall",
+        "scene" : "Inventory"
+      },
+      "item" : "BellBall",
+      "kind" : "inventory",
+      "point" : {
+        "x" : 230,
+        "y" : 393
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "handler" : "Clicked",
+          "scenario" : "Foyer"
+        },
+        "scene" : "Foyer"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 0,
+        "y" : 0
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Off Screen",
+          "handler" : "Clicked",
+          "scenario" : "Ante Room"
+        },
+        "hitActor" : "Off Screen",
+        "scene" : "Ante Room"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 588,
+        "y" : 0
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Stair Overlay",
+          "handler" : "Clicked",
+          "scenario" : "Hall 2"
+        },
+        "hitActor" : "Stair Overlay",
+        "scene" : "Hall 2"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 190,
+        "y" : 149
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Door2",
+          "handler" : "Clicked",
+          "scenario" : "Hall 3"
+        },
+        "hitActor" : "Door2",
+        "scene" : "Hall 3"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 464,
+        "y" : 217
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Tiger Head",
+          "handler" : "Clicked",
+          "scenario" : "Trophy Room"
+        },
+        "hitActor" : "Tiger Head",
+        "scene" : "Trophy Room"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 385,
+        "y" : 392
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Tiger Head",
+          "handler" : "Clicked",
+          "scenario" : "Trophy Room"
+        },
+        "hitActor" : "Tiger Head",
+        "scene" : "Trophy Room"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 375,
+        "y" : 389
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "DeadMouse",
+          "handler" : "Clicked",
+          "scenario" : "Furnace"
+        },
+        "hitActor" : "DeadMouse",
+        "scene" : "Furnace"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 481,
+        "y" : 254
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "DeadMouse",
+          "handler" : "Clicked",
+          "scenario" : "Furnace"
+        },
+        "hitActor" : "DeadMouse",
+        "scene" : "Furnace"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 424,
+        "y" : 250
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Box Home",
+          "handler" : "Clicked",
+          "scenario" : "Furnace"
+        },
+        "hitActor" : "Box Home",
+        "scene" : "Furnace"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 183,
+        "y" : 361
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Box Home",
+          "handler" : "Clicked",
+          "scenario" : "Furnace"
+        },
+        "hitActor" : "Box Home",
+        "scene" : "Furnace"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 183,
+        "y" : 361
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Box Home",
+          "handler" : "Clicked",
+          "scenario" : "Furnace"
+        },
+        "hitActor" : "Box Home",
+        "scene" : "Furnace"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 174,
+        "y" : 362
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Box Home",
+          "handler" : "Clicked",
+          "scenario" : "Furnace"
+        },
+        "hitActor" : "Box Home",
+        "scene" : "Furnace"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 183,
+        "y" : 361
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Box Home",
+          "handler" : "Clicked",
+          "scenario" : "Furnace"
+        },
+        "hitActor" : "Box Home",
+        "scene" : "Furnace"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 183,
+        "y" : 361
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Box Home",
+          "handler" : "Clicked",
+          "scenario" : "Furnace"
+        },
+        "hitActor" : "Box Home",
+        "scene" : "Furnace"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 183,
+        "y" : 361
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Box Home",
+          "handler" : "Clicked",
+          "scenario" : "Furnace"
+        },
+        "hitActor" : "Box Home",
+        "scene" : "Furnace"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 183,
+        "y" : 361
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Wesley",
+          "handler" : "Clicked",
+          "scenario" : "Furnace"
+        },
+        "hitActor" : "Wesley",
+        "scene" : "Furnace"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 228,
+        "y" : 315
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "handler" : "Clicked",
+          "scenario" : "Furnace"
+        },
+        "scene" : "Furnace"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 0,
+        "y" : 0
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "door",
+          "handler" : "Clicked",
+          "scenario" : "Furnace"
+        },
+        "hitActor" : "door",
+        "scene" : "Furnace"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 533,
+        "y" : 166
+      }
+    },
+    {
+      "button" : "right",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Wesley",
+          "handler" : "RightClicked",
+          "scenario" : "Game Room"
+        },
+        "hitActor" : "Wesley",
+        "scene" : "Game Room"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 132,
+        "y" : 222
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Dice",
+          "handler" : "Clicked",
+          "scenario" : "Inventory"
+        },
+        "hitActor" : "Dice",
+        "scene" : "Inventory"
+      },
+      "item" : "Dice",
+      "kind" : "inventory",
+      "point" : {
+        "x" : 544,
+        "y" : 255
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Dart Board Monster",
+          "handler" : "Clicked",
+          "scenario" : "Game Room"
+        },
+        "hitActor" : "Dart Board Monster",
+        "scene" : "Game Room"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 456,
+        "y" : 66
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Wesley",
+          "handler" : "Clicked",
+          "scenario" : "Game Room"
+        },
+        "hitActor" : "Wesley",
+        "scene" : "Game Room"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 129,
+        "y" : 221
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Wesley",
+          "handler" : "Clicked",
+          "scenario" : "Game Room"
+        },
+        "hitActor" : "Wesley",
+        "scene" : "Game Room"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 111,
+        "y" : 223
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Wesley",
+          "handler" : "Clicked",
+          "scenario" : "Game Room"
+        },
+        "hitActor" : "Wesley",
+        "scene" : "Game Room"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 163,
+        "y" : 176
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Wesley",
+          "handler" : "Clicked",
+          "scenario" : "Game Room"
+        },
+        "hitActor" : "Wesley",
+        "scene" : "Game Room"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 150,
+        "y" : 104
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "mouseHole",
+          "handler" : "Clicked",
+          "scenario" : "Game Room"
+        },
+        "hitActor" : "mouseHole",
+        "scene" : "Game Room"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 524,
+        "y" : 293
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Door",
+          "handler" : "Clicked",
+          "scenario" : "Kitchen"
+        },
+        "hitActor" : "Door",
+        "scene" : "Kitchen"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 506,
+        "y" : 109
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "DoorHall",
+          "handler" : "Clicked",
+          "scenario" : "Dining Room"
+        },
+        "hitActor" : "DoorHall",
+        "scene" : "Dining Room"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 561,
+        "y" : 193
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Stair Overlay",
+          "handler" : "Clicked",
+          "scenario" : "Hall 2"
+        },
+        "hitActor" : "Stair Overlay",
+        "scene" : "Hall 2"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 190,
+        "y" : 149
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Door3",
+          "handler" : "Clicked",
+          "scenario" : "Hall 3"
+        },
+        "hitActor" : "Door3",
+        "scene" : "Hall 3"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 305,
+        "y" : 221
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "DoorBathroom",
+          "handler" : "Clicked",
+          "scenario" : "Bedroom 2"
+        },
+        "hitActor" : "DoorBathroom",
+        "scene" : "Bedroom 2"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 424,
+        "y" : 199
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Home Position - Kitty Litter",
+          "handler" : "Clicked",
+          "scenario" : "Bathroom"
+        },
+        "hitActor" : "Home Position - Kitty Litter",
+        "scene" : "Bathroom"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 476,
+        "y" : 398
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Home Position - Hanger",
+          "handler" : "Clicked",
+          "scenario" : "Bathroom"
+        },
+        "hitActor" : "Home Position - Hanger",
+        "scene" : "Bathroom"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 173,
+        "y" : 218
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "doorway",
+          "handler" : "Clicked",
+          "scenario" : "Bathroom"
+        },
+        "hitActor" : "doorway",
+        "scene" : "Bathroom"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 28,
+        "y" : 130
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Door - Hall",
+          "handler" : "Clicked",
+          "scenario" : "Bedroom 2"
+        },
+        "hitActor" : "Door - Hall",
+        "scene" : "Bedroom 2"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 626,
+        "y" : 188
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "stairs",
+          "handler" : "Clicked",
+          "scenario" : "Hall 3"
+        },
+        "hitActor" : "stairs",
+        "scene" : "Hall 3"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 22,
+        "y" : 32
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "doorway",
+          "handler" : "Clicked",
+          "scenario" : "Hall 2"
+        },
+        "hitActor" : "doorway",
+        "scene" : "Hall 2"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 114,
+        "y" : 77
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Hamper",
+          "handler" : "Clicked",
+          "scenario" : "Bedroom"
+        },
+        "hitActor" : "Hamper",
+        "scene" : "Bedroom"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 453,
+        "y" : 302
+      }
+    },
+    {
+      "button" : "right",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Wesley",
+          "handler" : "RightClicked",
+          "scenario" : "Laundry"
+        },
+        "hitActor" : "Wesley",
+        "scene" : "Laundry"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 558,
+        "y" : 318
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Hanger",
+          "handler" : "Clicked",
+          "scenario" : "Inventory"
+        },
+        "hitActor" : "Hanger",
+        "scene" : "Inventory"
+      },
+      "item" : "Hanger",
+      "kind" : "inventory",
+      "point" : {
+        "x" : 296,
+        "y" : 229
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Towel",
+          "handler" : "Clicked",
+          "scenario" : "Laundry"
+        },
+        "hitActor" : "Towel",
+        "scene" : "Laundry"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 193,
+        "y" : 350
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Towel",
+          "handler" : "Clicked",
+          "scenario" : "Laundry"
+        },
+        "hitActor" : "Towel",
+        "scene" : "Laundry"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 193,
+        "y" : 350
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "handler" : "Clicked",
+          "scenario" : "Laundry"
+        },
+        "scene" : "Laundry"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 0,
+        "y" : 0
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "door",
+          "handler" : "Clicked",
+          "scenario" : "Laundry"
+        },
+        "hitActor" : "door",
+        "scene" : "Laundry"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 530,
+        "y" : 163
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Overlay - Stairs",
+          "handler" : "Clicked",
+          "scenario" : "Hall 1"
+        },
+        "hitActor" : "Overlay - Stairs",
+        "scene" : "Hall 1"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 190,
+        "y" : 149
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "doorway",
+          "handler" : "Clicked",
+          "scenario" : "Hall 2"
+        },
+        "hitActor" : "doorway",
+        "scene" : "Hall 2"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 114,
+        "y" : 77
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Pool Door",
+          "handler" : "Clicked",
+          "scenario" : "Bedroom"
+        },
+        "hitActor" : "Pool Door",
+        "scene" : "Bedroom"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 213,
+        "y" : 198
+      }
+    },
+    {
+      "button" : "right",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Wesley",
+          "handler" : "RightClicked",
+          "scenario" : "Pool"
+        },
+        "hitActor" : "Wesley",
+        "scene" : "Pool"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 559,
+        "y" : 317
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Towel",
+          "handler" : "Clicked",
+          "scenario" : "Inventory"
+        },
+        "hitActor" : "Towel",
+        "scene" : "Inventory"
+      },
+      "item" : "Towel",
+      "kind" : "inventory",
+      "point" : {
+        "x" : 265,
+        "y" : 239
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Skylight",
+          "handler" : "Clicked",
+          "scenario" : "Pool"
+        },
+        "hitActor" : "Skylight",
+        "scene" : "Pool"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 215,
+        "y" : 0
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Skylight",
+          "handler" : "Clicked",
+          "scenario" : "Pool"
+        },
+        "hitActor" : "Skylight",
+        "scene" : "Pool"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 214,
+        "y" : 0
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "OL - Diving Board",
+          "handler" : "Clicked",
+          "scenario" : "Pool"
+        },
+        "hitActor" : "OL - Diving Board",
+        "scene" : "Pool"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 440,
+        "y" : 96
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "handler" : "Clicked",
+          "scenario" : "Pool"
+        },
+        "scene" : "Pool"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 0,
+        "y" : 0
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "OL - Diving Board",
+          "handler" : "Clicked",
+          "scenario" : "Pool"
+        },
+        "hitActor" : "OL - Diving Board",
+        "scene" : "Pool"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 440,
+        "y" : 96
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "OL - Chain",
+          "handler" : "Clicked",
+          "scenario" : "Pool"
+        },
+        "hitActor" : "OL - Chain",
+        "scene" : "Pool"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 254,
+        "y" : 0
+      }
+    },
+    {
+      "button" : "right",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Wesley",
+          "handler" : "RightClicked",
+          "scenario" : "Green House"
+        },
+        "hitActor" : "Wesley",
+        "scene" : "Green House"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 396,
+        "y" : 294
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Glass",
+          "handler" : "Clicked",
+          "scenario" : "Inventory"
+        },
+        "hitActor" : "Glass",
+        "scene" : "Inventory"
+      },
+      "item" : "Glass",
+      "kind" : "inventory",
+      "point" : {
+        "x" : 245,
+        "y" : 9
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Catnip Plant",
+          "handler" : "Clicked",
+          "scenario" : "Green House"
+        },
+        "hitActor" : "Catnip Plant",
+        "scene" : "Green House"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 207,
+        "y" : 241
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Tree Exit",
+          "handler" : "Clicked",
+          "scenario" : "Green House"
+        },
+        "hitActor" : "Tree Exit",
+        "scene" : "Green House"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 450,
+        "y" : 238
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "DoorHall",
+          "handler" : "Clicked",
+          "scenario" : "Dining Room"
+        },
+        "hitActor" : "DoorHall",
+        "scene" : "Dining Room"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 561,
+        "y" : 193
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Door3",
+          "handler" : "Clicked",
+          "scenario" : "Hall 2"
+        },
+        "hitActor" : "Door3",
+        "scene" : "Hall 2"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 376,
+        "y" : 262
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "doorway",
+          "handler" : "Clicked",
+          "scenario" : "Ante Room"
+        },
+        "hitActor" : "doorway",
+        "scene" : "Ante Room"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 114,
+        "y" : 179
+      }
+    },
+    {
+      "button" : "right",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Wesley",
+          "handler" : "RightClicked",
+          "scenario" : "Foyer"
+        },
+        "hitActor" : "Wesley",
+        "scene" : "Foyer"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 356,
+        "y" : 315
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "DeadMouse",
+          "handler" : "Clicked",
+          "scenario" : "Inventory"
+        },
+        "hitActor" : "DeadMouse",
+        "scene" : "Inventory"
+      },
+      "item" : "DeadMouse",
+      "kind" : "inventory",
+      "point" : {
+        "x" : 149,
+        "y" : 362
+      }
+    },
+    {
+      "button" : "right",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Wesley",
+          "handler" : "RightClicked",
+          "scenario" : "Foyer"
+        },
+        "hitActor" : "Wesley",
+        "scene" : "Foyer"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 356,
+        "y" : 315
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "LitterBox",
+          "handler" : "Clicked",
+          "scenario" : "Inventory"
+        },
+        "hitActor" : "LitterBox",
+        "scene" : "Inventory"
+      },
+      "item" : "LitterBox",
+      "kind" : "inventory",
+      "point" : {
+        "x" : 344,
+        "y" : 243
+      }
+    },
+    {
+      "button" : "right",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Wesley",
+          "handler" : "RightClicked",
+          "scenario" : "Foyer"
+        },
+        "hitActor" : "Wesley",
+        "scene" : "Foyer"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 356,
+        "y" : 315
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Dish",
+          "handler" : "Clicked",
+          "scenario" : "Inventory"
+        },
+        "hitActor" : "Dish",
+        "scene" : "Inventory"
+      },
+      "item" : "Dish",
+      "kind" : "inventory",
+      "point" : {
+        "x" : 19,
+        "y" : 268
+      }
+    },
+    {
+      "button" : "right",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Wesley",
+          "handler" : "RightClicked",
+          "scenario" : "Foyer"
+        },
+        "hitActor" : "Wesley",
+        "scene" : "Foyer"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 356,
+        "y" : 315
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "Plant",
+          "handler" : "Clicked",
+          "scenario" : "Inventory"
+        },
+        "hitActor" : "Plant",
+        "scene" : "Inventory"
+      },
+      "item" : "Plant",
+      "kind" : "inventory",
+      "point" : {
+        "x" : 288,
+        "y" : 11
+      }
+    },
+    {
+      "button" : "left",
+      "expect" : {
+        "dispatched" : {
+          "actor" : "FrontDoor",
+          "handler" : "Clicked",
+          "scenario" : "Foyer"
+        },
+        "hitActor" : "FrontDoor",
+        "scene" : "Foyer"
+      },
+      "kind" : "pointer",
+      "point" : {
+        "x" : 202,
+        "y" : 187
+      }
+    }
+  ],
+  "height" : 480,
+  "schemaVersion" : 1,
+  "width" : 640
+}

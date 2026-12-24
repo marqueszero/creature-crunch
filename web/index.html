@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Creature Crunch Remaster: play the 1996 game online | Criatura Crunch: O Monstro</title>
+<meta name="description" content="Creature Crunch, the 1996 PC game with the voices of Martin Short and Eugene Levy, free in your browser with redrawn high resolution art. Criatura Crunch, o jogo de 1996, dublado em português, de graça no navegador. Projeto de fã.">
+<link rel="canonical" href="https://creaturecrunch.x9kqz.uk/">
+<meta property="og:title" content="Creature Crunch">
+<meta property="og:description" content="O jogo de 1996, no navegador. The 1996 game, in your browser.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://creaturecrunch.x9kqz.uk/">
+<meta property="og:image" content="https://creaturecrunch.x9kqz.uk/pacote/capa.png">
+<link rel="icon" href="/pacote/capa.png">
+<link rel="apple-touch-icon" href="/pacote/capa.png">
+<link rel="stylesheet" href="/web/estilo.css">
+<link rel="stylesheet" href="/web/capitulos.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","name":"Creature Crunch","alternateName":["Creature Crunch Remaster","Creature Crunch Remake","Criatura Crunch","Criatura Crunch: O Monstro","Monster Mix"],"url":"https://creaturecrunch.x9kqz.uk/","image":"https://creaturecrunch.x9kqz.uk/pacote/capa.png","description":"Creature Crunch, the 1996 PC game with the voices of Martin Short and Eugene Levy, free in your browser with redrawn high resolution art. Criatura Crunch, o jogo de 1996, dublado em português, de graça no navegador. Projeto de fã.","datePublished":"1996","inLanguage":["en","pt-BR"],"genre":["Adventure","Point and click"],"gamePlatform":"Web browser","applicationCategory":"Game","operatingSystem":"Any","isAccessibleForFree":true,"playMode":"SinglePlayer","director":{"@type":"Person","name":"Ted Mathot"},"actor":[{"@type":"Person","name":"Martin Short"},{"@type":"Person","name":"Eugene Levy"}],"musicBy":{"@type":"Person","name":"Bill Ungerman"},"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
+<script src="/pais"></script>
+<script src="/web/textos.js"></script>
+</head>
+<body>
+<canvas id="palco" width="640" height="480" aria-label="Creature Crunch"></canvas>
+
+<nav id="barra" hidden>
+  <button data-acao="pausar" data-t="pausar" data-rotulo="pausar">Pausar</button>
+  <button data-acao="salvar" data-t="salvar" data-rotulo="salvar">Salvar</button>
+  <button data-acao="carregar" data-t="carregar" data-rotulo="carregar">Carregar</button>
+  <button data-acao="capitulos" data-t="capitulos" data-rotulo="capitulos">Capítulos</button>
+  <button data-acao="tela" data-t="telaCheia" data-rotulo="telaCheia">Tela cheia</button>
+  <label title="Volume"><span data-t="som">Som</span><input id="volume" type="range" min="0" max="1" step="0.05"></label>
+  <div class="voz" role="group" data-rotulo="lingua"><span data-t="lingua">Idioma</span><button data-voz="pt" lang="pt-BR" aria-pressed="true">Português</button><button data-voz="en" lang="en" aria-pressed="false">English</button></div>
+  <div class="voz arte" role="group" data-rotulo="arte"><span data-t="arte">Arte</span><button data-arte="1996" aria-pressed="false">1996</button><button data-arte="nova" data-t="redesenhada" aria-pressed="true">Redesenhada</button></div>
+</nav>
+
+<button id="pular" data-t="pular">Pular abertura</button>
+
+<section id="capa">
+  <img src="/pacote/capa.png" width="354" height="354" alt="Creature Crunch">
+  <div>
+    <button id="continuar" data-t="continuar" hidden>Continuar</button>
+    <button id="trazer" hidden></button>
+    <button id="comecar" data-t="carregando" disabled>Carregando…</button>
+    <button id="ver-capitulos" data-t="capitulos" hidden>Capítulos</button>
+  </div>
+  <div class="voz" role="group" data-rotulo="lingua"><span data-t="lingua">Idioma</span><button data-voz="pt" lang="pt-BR" aria-pressed="true">Português</button><button data-voz="en" lang="en" aria-pressed="false">English</button></div>
+  <div class="voz arte" role="group" data-rotulo="arte"><span data-t="arte">Arte</span><button data-arte="1996" aria-pressed="false">1996</button><button data-arte="nova" data-t="redesenhada" aria-pressed="true">Redesenhada</button></div>
+  <p data-t="dica">Botão direito no Wesley abre o inventário. No toque, segure o dedo.</p>
+  <p id="sobre"><a href="/sobre" data-t="sobre">Sobre o jogo</a></p>
+</section>
+
+<noscript><h1>Creature Crunch</h1><p>Creature Crunch, the 1996 PC game with the voices of Martin Short and Eugene Levy, free in your browser with redrawn high resolution art. Criatura Crunch, o jogo de 1996, dublado em português, de graça no navegador. Projeto de fã.</p><p><a href="/about">About Creature Crunch</a> · <a href="/sobre">Sobre o Criatura Crunch</a></p></noscript>
+<dialog id="caixa"></dialog>
+<p id="aviso" role="status"></p>
+<script>textos.vestir()</script>
+<script type="module" src="/web/principal.js"></script>
+</body>
+</html>

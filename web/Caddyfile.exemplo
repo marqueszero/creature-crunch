@@ -1,0 +1,70 @@
+# Exemplo de servidor para deixar o jogo no ar, com o Caddy (caddyserver.com). Da raiz do repositório:
+#   caddy run --config web/Caddyfile.exemplo --adapter caddyfile
+# Ouve só nesta máquina, na porta 8080. Num servidor de verdade, troque `http://127.0.0.1:8080` pelo endereço do site (o Caddy cuida do certificado).
+{
+	admin off
+}
+http://127.0.0.1:8080 {
+	header X-Content-Type-Options nosniff
+	header Referrer-Policy no-referrer
+	header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+	header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'"
+
+	# De que país é a visita, para escolher a língua (web/textos.js): só o Cloudflare diz; sem ele vem vazio, e vale a língua do navegador.
+	@pais {
+		path /pais
+		header_regexp Cf-Ipcountry ^[A-Z]{2}$
+	}
+	handle @pais {
+		header Content-Type "text/javascript; charset=utf-8"
+		header Cache-Control "no-store"
+		respond `self.PAIS="{http.request.header.Cf-Ipcountry}"`
+	}
+
+	@semPais path /pais
+	handle @semPais {
+		header Content-Type "text/javascript; charset=utf-8"
+		respond `self.PAIS=""`
+	}
+
+	# Opcional: começar num aparelho e continuar noutro. Suba também `node servidor/saves.mjs`. Quem alcança este endereço lê os jogos salvos de todos:
+	# serve para a rede de casa, não para um site aberto. Sem isto, cada pessoa salva no próprio navegador.
+	handle /saves* {
+		respond 204
+		# Para ativar a sincronização na rede privada, troque a linha acima por
+		# reverse_proxy 127.0.0.1:8898
+	}
+
+	handle / {
+		root * web
+		rewrite * /index.html
+		header Cache-Control "no-cache"
+		file_server
+	}
+	@texto path /about /sobre
+	handle @texto {
+		root * web
+		rewrite * {path}.html
+		header Cache-Control "no-cache"
+		file_server
+	}
+	@codigo path /web/* /motor/*
+	handle @codigo {
+		root * .
+		encode gzip
+		header Cache-Control "no-cache"
+		file_server {
+			hide Caddyfile*
+		}
+	}
+	@jogo path /pacote/* /pacote-4k/* /capitulos/*
+	handle @jogo {
+		root * dados
+		encode gzip
+		header Cache-Control "no-cache"
+		file_server
+	}
+	handle {
+		respond 404
+	}
+}

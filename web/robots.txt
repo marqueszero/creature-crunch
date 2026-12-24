@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://creaturecrunch.x9kqz.uk/sitemap.xml

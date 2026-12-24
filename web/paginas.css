@@ -1,0 +1,20 @@
+/* As páginas de texto (/about e /sobre): o que os buscadores leem e quem chega por eles vê primeiro. */
+:root { --fundo: #0c0620; --roxo: #3b1d8f; --lima: #dcf22c; --laranja: #f4691e; --claro: #f3eeff; --suave: #cdbff5; color-scheme: dark }
+* { box-sizing: border-box }
+body { margin: 0; background: var(--fundo); color: var(--claro); font: 500 18px/1.6 ui-rounded, "SF Pro Rounded", system-ui, sans-serif }
+header { background: var(--roxo); padding: clamp(24px, 5vw, 64px) max(18px, 5vw) }
+header > div { max-width: 1040px; margin: auto; display: grid; grid-template-columns: minmax(0, 280px) minmax(0, 1fr); gap: clamp(20px, 4vw, 56px); align-items: center }
+header img { width: 100%; height: auto; border-radius: 12px }
+h1 { font-size: clamp(32px, 5.4vw, 56px); line-height: 1.05; margin: 0; color: var(--lima); text-wrap: balance }
+h2 { font-size: clamp(24px, 3vw, 32px); line-height: 1.15; color: var(--lima); margin: 56px 0 10px; text-wrap: balance }
+h3 { font-size: 20px; line-height: 1.3; margin: 26px 0 4px }
+main { max-width: 1040px; margin: auto; padding: 8px max(18px, 5vw) 72px }
+main > :is(p, ul, h3) { max-width: 68ch }
+p { margin: 12px 0 0 } li { margin: 8px 0 } ul { padding-left: 1.2em; margin: 12px 0 0 }
+a { color: var(--lima); text-underline-offset: 3px }
+a:focus-visible { outline: 3px solid var(--laranja); outline-offset: 3px }
+.jogar { display: inline-block; margin: 22px 14px 0 0; padding: .7em 1.6em; border-radius: 999px; background: var(--lima); color: var(--fundo); font-weight: 700; font-size: 22px; text-decoration: none }
+figure { margin: 28px 0 0 } figure img { display: block; width: 100%; height: auto; border-radius: 10px }
+figcaption { margin-top: 8px; font-size: 16px; color: var(--suave) }
+footer { border-top: 1px solid var(--roxo); margin-top: 64px; padding-top: 18px; font-size: 16px; color: var(--suave) }
+@media (max-width: 640px) { header > div { grid-template-columns: 1fr } header img { width: min(220px, 60vw) } }
