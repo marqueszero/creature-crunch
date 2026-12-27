@@ -1,5 +1,7 @@
-"""Furo ou mancha que o ampliador inventou: no desenho novo, buraco (transparente) ou mancha de outra cor, solta, onde 1996 é liso e cheio. É o contrário do amplo_some.py, que procura o que faltou.
-Uso: [CC_JUNTOS=3] amplo_furo.py PACOTE SAIDA [Cena …]      → SAIDA/<pasta>.jpg (1996 | novo, do maior para o menor) e uma linha por cena"""
+"""Find new transparent holes or isolated off-color patches where the original was solid and uniform. For
+missing details see amplo_some.py.
+  [CC_JUNTOS=3] amplo_furo.py PACKAGE OUTPUT [Scene …]
+Write one line per scene and OUTPUT/<folder>.jpg with matching old and new crops, largest first."""
 import sys, os, multiprocessing as mp
 import numpy as np
 from PIL import Image, ImageDraw

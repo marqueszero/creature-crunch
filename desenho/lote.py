@@ -1,4 +1,6 @@
-"""Muitos desenhos de uma vez, com medidas. Uso: lote.py PASTA --acaso N SEMENTE | --lista ARQUIVO | cena:indice …  → PASTA/<n>.png, par em PASTA/par, relatorio.jsonl"""
+"""Batch drawings and collect measurements.
+  lote.py DIR --acaso N SEED | --lista FILE | scene:index …
+Write DIR/<n>.png, comparisons in DIR/par and relatorio.jsonl."""
 import sys, os, json, random, time
 import numpy as np
 from PIL import Image

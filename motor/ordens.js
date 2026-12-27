@@ -1,5 +1,5 @@
-// Cumpre as ordens do roteiro. Cada cena tem a sua mídia: ao sair sem descarregar, ela fica parada e
-// guardada; o som é um só para o jogo todo. Uma ordem espera na fila da cena até os canais dela acabarem.
+// Execute script orders. Each scene retains its paused media when left loaded offscreen. Audio is global.
+// Keep an order in the scene queue until its channel dependencies finish.
 import { recolher } from './canais.js'
 import { carregada, midiaNova } from './estado.js'
 import { executar } from './interprete.js'
@@ -11,13 +11,13 @@ import * as video from './video.js'
 const FUNDO = 16
 export const midiaDaCena = (e, cena = e.cena) => (e.midias[cena] ??= midiaNova())
 
-// ---------- fila de espera ----------
+// ---------- pending orders ----------
 
 const FICA = Symbol('fica')
 
 const executa = {
   tocarVideo(j, m, o, antes) {
-    // Na fila, um de cada vez.
+    // Process queue entries one at a time.
     if (o.canal !== o.fila && (antes.some(a => a.fila === o.fila) || m.videos.some(v => v.fila === o.fila))) return FICA
     j.e.fases[o.fila] = 'ativa'
     video.comecar(j, m, o)
@@ -34,7 +34,7 @@ const executa = {
   fecharLacoCanal: (j, m, o) => noCanal(j, m, o, video.fecharLaco),
   pararCanal(j, m, o) {
     if (j.gabarito) return noCanal(j, m, o, () => pararFilaDeVideo(j, m, o.alvo))
-    if (o.alvo in j.e.fases) pararFilaDeVideo(j, m, o.alvo) // vale também para o que ainda nem começou
+    if (o.alvo in j.e.fases) pararFilaDeVideo(j, m, o.alvo) // include entries that have yet to start
   },
   seguirVideo: (j, m, o) => comVideo(m, o, v => { v.pausado = false }),
   fecharLacoVideo: (j, m, o) => comVideo(m, o, video.fecharLaco),
@@ -71,7 +71,7 @@ function naFilaDeSom(j, o, faz) {
   faz()
 }
 
-/** Cumpre o que já pode ser cumprido, na ordem em que foi pedido, até nada mais andar. */
+/** Run ready orders in request order until no further progress is possible. */
 export function drenar(j, m) {
   const { fases } = j.e, viva = o => !o.canal || o.fila in fases
   while (m.esperas.length) {
@@ -86,7 +86,7 @@ export function drenar(j, m) {
   }
 }
 
-/** Primeiro a cena da tela, depois as guardadas. No fim devolve os números dos canais que acabaram. */
+/** Process the visible scene before retained scenes, then release finished channel numbers. */
 export function escoar(j) {
   const { e } = j
   drenar(j, midiaDaCena(e))
@@ -95,9 +95,9 @@ export function escoar(j) {
 }
 
 /**
- * Comando dado a um vídeo, e não a um canal: o original (INTERRUN.DLL, FindChannel e FindCurrentVideo) acha o canal
- * na hora do comando, percorrendo todos por camada e lugar, inclusive o que ainda espera a vez. Encerrar laço só olha
- * o vídeo no ar, e só vale se o primeiro achado não tiver fim. Sem alvo, o comando não faz nada.
+ * For commands targeting a video, INTERRUN.DLL resolves the channel at command time (FindChannel and
+ * FindCurrentVideo). Search by layer and slot, including queued videos. Ending a loop considers only playing
+ * videos and applies only if the first match loops forever. Ignore commands without a target.
  */
 function noCanalDoVideo(j, m, o) {
   const canais = [...m.videos]
@@ -109,7 +109,7 @@ function noCanalDoVideo(j, m, o) {
 
 function esperar(j, o) {
   const { e } = j, dona = o.origem.cena
-  // Ordem sobre um canal vai para a mídia que tem o canal.
+  // Route channel orders to the media holding that channel.
   const deVideo = /Canal$/.test(o.faz) && Object.keys(e.midias).sort((a, b) => (b === e.cena) - (a === e.cena))
     .find(n => [...e.midias[n].videos, ...e.midias[n].esperas].some(v => v.canal && v.fila === o.alvo))
   const m = midiaDaCena(e, deVideo || dona)
@@ -124,7 +124,7 @@ function esperar(j, o) {
   drenar(j, m)
 }
 
-// ---------- parar ----------
+// ---------- stop playback ----------
 
 function pararFilaDeVideo(j, m, fila, informa = false) {
   for (const v of m.videos.filter(v => v.fila === fila)) if (informa && v.informa) m.avisos.push(video.aviso(v, 'fim'))
@@ -159,13 +159,13 @@ export const filaTemSom = (e, fila) => e.som.ondas.some(o => o.fila === fila) ||
 const filasDeSom = e => [...new Set([...e.som.ondas, ...somEmEspera(e)].map(o => o.fila))].sort((a, b) => a - b)
 export const pararTodoSom = j => { for (const fila of filasDeSom(j.e)) pararFilaDeSom(j, fila) }
 
-/** Fila em que o clipe é o que toca agora ou o próximo a tocar. */
+/** Find a queue where the clip is playing or next in line. */
 function filaDoSom(j, qual) {
   const todos = [...j.e.som.ondas, ...somEmEspera(j.e)].sort((a, b) => a.canal - b.canal)
   return todos.find(o => som.mesmo(o.som, qual) && !todos.some(a => a.fila === o.fila && a.canal < o.canal))?.fila ?? null
 }
 
-// ---------- ordens de uma rotina ----------
+// ---------- orders from a routine ----------
 
 export function aplicar(j, ordens) {
   if (++j.fundo > FUNDO) throw new Error(`mais de ${FUNDO} trocas de cena umas dentro das outras`)
@@ -194,21 +194,21 @@ export function aplicar(j, ordens) {
 }
 export const avisoDeSom = o => ({ canal: o.canal, fila: o.fila, som: o.som, origem: o.origem })
 
-/** Roda uma rotina e cumpre as ordens dela. */
+/** Run a routine and execute its orders. */
 export function rodar(j, dono, nome, argumentos) {
   const saida = { ordens: [], fecha: false }
   executar(j, dono, nome, argumentos, saida)
   aplicar(j, saida.ordens)
 }
 
-// ---------- troca de cena ----------
+// ---------- scene changes ----------
 
-/** Cada um só começa depois de cumpridas as ordens do anterior. */
+/** Start each step only after executing all orders from the previous one. */
 export function fase(j, cena, nome) {
   for (const dono of j.roteiro.respondem(cena, nome)) { recolher(j.e); rodar(j, dono, nome) }
 }
 
-/** Larga a mídia de uma cena: os vídeos somem, o som continua na cena da tela. */
+/** Release scene media. Remove its videos but keep audio playing in the visible scene. */
 function soltarMidia(j, nome, destino = midiaDaCena(j.e)) {
   const { e } = j, m = e.midias[nome]
   if (!m) return

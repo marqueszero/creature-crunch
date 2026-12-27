@@ -1,4 +1,5 @@
-"""Ante Room: o arco e a mísula que a borda partia, a coluna da mesma madeira por trás de que o Wesley entra e sai à direita, e o carro do guarda inteiro à esquerda."""
+"""Ante Room. Complete the clipped arch and corbel, the matching wooden column Wesley passes behind on the
+right, and the guard's car on the left."""
 import numpy as np
 from lab_frente import Folha
 from lab_lados import curva
@@ -7,15 +8,15 @@ E0, D1 = -107, 747; ROXO, FUNDO, CLARO, VEIO = (92, 62, 112), (156, 110, 190), (
 def linha_(s, p, w=2., c=ROXO, f=.95): s.traco(p, w, s.campo(c, 5, 4), .9, .45, f)
 
 def alto(s):
-    """Direita, acima de onde a cópia do arco vizinho começa: o arco claro segue até sumir atrás da viga escura, que sobe até o teto."""
+    """On the right above the copied arch, extend the light arch behind the dark beam rising to the ceiling."""
     q = lambda x, y, r=3: np.median(s.a[y - r:y + r + 1, x - r + 107:x + r + 108].reshape(-1, 3), 0); par, claro, fundo = (q(655, 62) + q(632, 48)) / 2, q(632, 18), q(716, 58)
     s.pinta([[(639.6, 51), (639.6, -6), (752, -6), (752, 51)]], s.campo(par, 4, 1.5), .4)
     sob = [(639, 28.6), (654, 23.4), (672, 16), (690, 6), (704, -6)]; s.pinta([[*curva(sob), (639.6, -6)]], s.campo(claro, 3.4, 2), .4); linha_(s, [(638, 29.6), *sob[1:]], 3, (132, 88, 122)); linha_(s, [(638, 13.4), (654, 10), (672, 2), (680, -6)], 1.4, VEIO)
     viga = [(677.6, 51), (690, 34), (704, 16), (720, -6)]; s.pinta([[*curva(viga), (752, -6), (752, 52), (677, 52)]], s.campo(fundo, 4, 2), .4); linha_(s, [(675, 54), *viga], 3)
     for p in ([(709, 53), (722, 42), (734, 22), (752, 4)], [(727, 53), (738, 46), (752, 34)], [(700, 32), (712, 18), (728, -6)]): linha_(s, p, 1.7)
 def voluta(s):
-    """Esquerda: o caracol da mísula, que no disco só mostra a volta de fora."""
-    # a frente clara da mísula passa um pouco da borda e acaba no contorno grosso, como nas outras quatro
+    """Left. The disc shows only the outer turn of the corbel scroll."""
+    # carry the light face of the corbel just beyond the edge to a thick outline like the other four
     s.pinta([[(3, 1), (0, 4), (-4.8, 14), (-6.4, 38), (-6.4, 72), (3, 72)]], s.campo(s.cor(6, 46, 3), 3, 2), .4); linha_(s, [(3, -3), (0, 4), (-4.8, 14), (-6.3, 36), (-6.4, 54), (-6.2, 68)], 2.6)
     s.pinta([[(-5.2, 122.8), (3, 121.8), (3, 134), (-5.2, 133.2)]], s.campo(s.cor(4, 128, 2), 3, 2), .8)
     s.pinta([curva([(3, 66), (-6, 66), (-14, 72), (-17, 82), (-13, 92), (-5, 97), (3, 97), (3, 66)])], s.campo((176, 124, 206), 4, 2), .5)
@@ -33,12 +34,12 @@ def coluna(s):
         c = [(x0, y0), (x1, y0 + d), (x1 - 1.4, y1 + d), (x0, y1)]; s.pinta([c], s.campo(CLARO, 4, 6), .4); s.pinta([[(x0, y0), (x0 + 11, y0 + .3), (x0 + 11, y1 + .3), (x0, y1)]], s.campo(FUNDO, 4, 5), .4)
         linha_(s, [*c, c[0]], 2.5) if False else [linha_(s, [a, b], 2.5) for a, b in zip(c, c[1:] + c[:1])]; linha_(s, [(x0 + 11, y0 + .6), (x0 + 11, y1)], 1.8); linha_(s, [(x0 + 20, (y0 + y1) / 2 - 1), (x0 + 32, (y0 + y1) / 2 + 1.4), (x1 - 4, (y0 + y1) / 2)], 1.4, VEIO, .85)
 
-# ---------- objetos
-def atras(n=8):                                             # some atrás da coluna: segue uns pontos e acaba na beira dela
+# ---------- objects
+def atras(n=8):                                             # extend a few points to the edge of the column where it disappears behind it
     import lados_saguao as g; return g.segue('d', n, PX)
 def corta(im, x, y): from lados_saguao import solta; f = im[max(-y, 0):480 - y]; t = np.zeros((480, D1 - E0, 4), np.uint8); t[max(y, 0):max(y, 0) + len(f), x - E0:x - E0 + f.shape[1]] = f[:, :D1 - x]; return solta(im, x, y, t, 'd', PX)
 def carro(c, sx=1.):
-    """A frente do carro vem do quadro 164, em que ele aparece inteiro: as `c` primeiras colunas, com a altura ajustada à da borda."""
+    """Take the front of the car from the first c columns of full frame 164. Adjust height to match the edge."""
     def g(im, x, y):
         from lados_saguao import solta
         b, _, _ = desenho('Ante Room', 164); b = np.array(b).astype(float); im = im.copy(); im[:, -x] = im[:, 1 - x]

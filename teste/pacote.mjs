@@ -1,4 +1,4 @@
-// O pacote lido do disco, para rodar o motor no Node. LINGUA=en joga com as vozes da edição americana, em qualquer teste.
+// Load the game package from disk for Node. Set LINGUA=en to use US voices in any test.
 import { PACOTE_LIDO } from '../conversor/pastas.mjs'
 import { readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -10,7 +10,7 @@ export const GABARITO = process.env.GABARITO ?? resolve(import.meta.dirname, 'ga
 export const LINGUA = process.env.LINGUA ?? 'pt'
 export const json = (...partes) => JSON.parse(readFileSync(join(...partes), 'utf8'))
 
-/** Os cliques até os créditos: os quadros mudam com a duração das falas, então cada língua tem os seus. */
+/** Each language needs its own clicks through the credits because dialogue lengths change frame timing. */
 export const PARTIDA_1996 = LINGUA === 'pt' ? 'partida-1996.json' : `partida-1996.${LINGUA}.json`
 
 export function abrirPacote(pasta = PASTA, lingua = LINGUA) {

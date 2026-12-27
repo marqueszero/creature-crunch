@@ -1,5 +1,6 @@
-// Os saves moram neste navegador; uma cópia vai ao servidor de saves (servidor/saves.mjs), se houver, para outro aparelho continuar dali.
-// Sem ele, tudo segue valendo aqui.
+// Store saves in this browser. If a save server (servidor/saves.mjs) is available, send a copy so other
+// devices can resume.
+// Local saves work offline.
 const chave = vaga => `creature-crunch:${vaga}`
 
 export function criarSaves(rede) {
@@ -15,18 +16,18 @@ export function criarSaves(rede) {
   const pedir = (caminho, opcoes = {}) => rede && meu ? fetch(`/saves${caminho}`, { signal: AbortSignal.timeout(1500), ...opcoes }).catch(() => null) : Promise.resolve(null)
 
   const ler = vaga => { try { return JSON.parse(localStorage.getItem(chave(vaga))) } catch { return null } }
-  // keepalive: a cópia chega mesmo se a página estiver fechando (o navegador aceita até 64 KB; o save tem uns 25).
+  // keepalive lets the copy finish as the page closes. Browsers allow 64 KB and a save takes about 25 KB.
   const enviar = (vaga, save, fechando) => pedir(`/${meu}/${vaga}`, { method: 'PUT', keepalive: fechando, body: JSON.stringify({ ...save, nome }) })
-  for (const vaga of ['auto', '1', '2', '3']) { const s = ler(vaga); if (s) enviar(vaga, s, false) } // o que foi salvo sem o servidor por perto
+  for (const vaga of ['auto', '1', '2', '3']) { const s = ler(vaga); if (s) enviar(vaga, s, false) } // saves made while the server was unavailable
 
   return {
     ler,
     guardar(vaga, save) {
       localStorage.setItem(chave(vaga), JSON.stringify(save))
-      if (vaga !== 'passeio') enviar(vaga, save, true) // o passeio pelos capítulos é só daqui
+      if (vaga !== 'passeio') enviar(vaga, save, true) // chapter tours stay on this device
     },
     apagar(vaga) { localStorage.removeItem(chave(vaga)); pedir(`/${meu}/${vaga}`, { method: 'DELETE', keepalive: true }) },
-    // O automático vai ser trocado por outro jogo: o daqui sai da frente, mas não some. Ficam os três últimos.
+    // Before another game replaces the autosave, move it aside. Keep the last three.
     preservar() {
       const s = ler('auto')
       if (!s || /^(Intro|Titles)/.test(s.cena)) return

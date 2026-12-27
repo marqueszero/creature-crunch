@@ -1,4 +1,4 @@
-// Cenas carregadas. Aqui «carregar» é ter as variáveis de pé e a rotina PostLoad rodada; a mídia é da página.
+// A loaded scene has live variables and has run PostLoad. The page manages its media.
 import { carregada } from './estado.js'
 import { esquecerCena } from './temporizadores.js'
 
@@ -14,7 +14,7 @@ export function registrar(j, nome) {
   }
 }
 
-/** Tira a cena da memória. Só atravessam as variáveis marcadas pelos autores. */
+/** Unload the scene. Keep only variables the authors marked persistent. */
 export function esquecer(j, nome) {
   const { e } = j, valores = e.variaveis.cenas[nome].cena
   e.guardadas[nome] = Object.fromEntries(j.roteiro.cena(nome).variaveis.filter(v => v.guarda).map(v => [v.nome, valores[v.nome]]))
@@ -26,14 +26,14 @@ export function esquecer(j, nome) {
   esquecerCena(e, nome)
 }
 
-/** LoadScenario dentro de uma rotina. */
+/** Handle LoadScenario inside a routine. */
 export function carregar(x, nome) {
   if (carregada(x.j.e, nome)) return
   registrar(x.j, nome)
   for (const dono of x.j.roteiro.respondem(nome, 'PostLoad')) x.chama(dono, 'PostLoad')
 }
 
-/** UnLoadScenario dentro de uma rotina: a cena se despede antes de sair. */
+/** For UnLoadScenario inside a routine, let the scene run its exit handler before unloading. */
 export function descarregar(x, nome) {
   const { j } = x
   if (nome === j.e.cena) throw new Error(`descarregar «${nome}», que está na tela`)

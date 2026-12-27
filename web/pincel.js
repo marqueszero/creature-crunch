@@ -1,29 +1,35 @@
-// Quem pinta o palco. As peças e a ordem vêm de fora; aqui só se copiam pontos.
-// No Chrome as peças se juntam em WebGL, numa bancada fora da tela, e o pedaço pronto é copiado para o palco. Pelo desenho comum ele guarda na placa até 400 MB de
-// imagens que o jogo já fechou, e só solta com a tela parada; assim cada uma sai na hora, e fica uma cópia só, na placa, em vez de duas. Custa 0,3 ms de placa a mais por quadro (medido em 23/12). Entregar cada
-// imagem já morando na placa, para o desenho comum, travava até 300 ms por imagem. O palco continua comum porque
-// o navegador reduz um palco WebGL de outro jeito, e a imagem mudaria. Os pontos saem iguais (teste/igual.mjs). No Safari a conta do WebGL arredonda um nível diferente
-// em alguns pontos, e lá o desenho comum já solta o que se fecha: segue o comum, como em todo navegador sem placa.
+// Render the supplied sprites in order. In Chrome, composite into an offscreen WebGL buffer and copy the
+// finished region to a regular canvas.
+// Chrome's standard drawing path held up to 400 MB of closed images on the GPU until the screen stopped
+// changing. WebGL releases each promptly and keeps just the GPU copy, at an extra 0.3 ms of GPU time per
+// frame (23 Dec). Passing GPU-backed images directly to the standard renderer stalled
+// for up to 300 ms per image.
+// Keep the stage on a regular canvas because browsers downscale WebGL differently. teste/igual.mjs verifies
+// pixel equality. Safari rounds some WebGL pixels one level differently and already releases closed images.
+// Use standard drawing there and in browsers without GPU support.
 const VERTICE = `#version 300 es
 uniform vec4 lugar; uniform vec2 pontos; out vec2 onde;
 void main() { vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1), z = (lugar.xy + q * lugar.zw) / vec2(LADO) * 2. - 1.; onde = q * pontos; gl_Position = vec4(z.x, -z.y, 0, 1); }`
 const PONTO = `#version 300 es
 precision highp float; uniform sampler2D imagem; uniform bool liso; uniform vec2 pontos; in vec2 onde; out vec4 cor;
 void main() { cor = liso ? texture(imagem, onde / pontos) : texelFetch(imagem, ivec2(onde), 0); }`
-const BANCADA = [1440, 1080] // um quarto do palco grande: 6 MB; pedaço maior se faz em partes
-const RECORTES = 4e6 // pontos das peças de 1996 que ficam na placa: 16 MB
+const BANCADA = [1440, 1080] // one quarter of the large stage takes 6 MB. Split larger regions into tiles.
+const RECORTES = 4e6 // GPU pixel budget for original sprites (16 MB)
 
-/** `perdeu`: a placa largou tudo o que era nosso; o que estava aberto não vale mais. */
+/** `perdeu` signals a lost GPU context. Invalidate all open images. */
 export function criarPincel(palco, perdeu) {
   const tela = palco.getContext('2d', { alpha: false }), simples = comum(palco, tela); let atual = simples
   return {
     get gl() { return atual !== simples },
-    /** Monta a bancada. Antes de se abrir a primeira imagem, e depois de a capa estar pronta: num telefone lento leva décimos de segundo. */
+    /**
+     * Set up the buffer after the title screen is ready and before decoding the first image. Slow phones can
+     * take tenths of a second.
+     */
     preparar() { if (atual === simples && /Chrom(e|ium)\//.test(navigator.userAgent)) try { atual = emGl(tela, () => { atual = simples; perdeu() }) ?? simples } catch (erro) { console.warn(erro) } },
-    /** A imagem recém-aberta, como o pincel a quer: { width, height, close }. */
+    /** Wrap a newly decoded image for the renderer as { width, height, close }. */
     guardar: i => atual.guardar(i),
     comecar(suave) { atual.comecar(suave) },
-    /** Daqui até `fechar`, só este pedaço muda, e ele começa preto. */
+    /** Until `fechar` (finish), update only this region, starting from black. */
     abrir(x, y, w, h) { atual.abrir(x, y, w, h) },
     imagem(i, x, y) { atual.imagem(i, x, y) },
     pedaco(...a) { atual.pedaco(...a) },
@@ -51,7 +57,8 @@ function emGl(tela, perdeu) {
   const [L, A] = BANCADA, bancada = new OffscreenCanvas(L, A)
   const g = bancada.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, failIfMajorPerformanceCaveat: true })
   if (!g) return null
-  // Sem placa, o Chrome faz o WebGL no processador e nem sempre avisa: três vezes mais lento que o desenho comum (23/12).
+  // Chrome can silently run WebGL on the CPU without hardware acceleration. That was three times slower than
+  // standard drawing (23 Dec).
   const nome = g.getExtension('WEBGL_debug_renderer_info') ? g.getParameter(0x9246) : g.getParameter(g.RENDERER)
   if (/swiftshader|llvmpipe|softpipe|software|basic render/i.test(nome) || g.getParameter(g.MAX_TEXTURE_SIZE) < 4096) { g.getExtension('WEBGL_lose_context')?.loseContext(); return null }
   const p = g.createProgram()
@@ -59,7 +66,7 @@ function emGl(tela, perdeu) {
   g.linkProgram(p); if (!g.getProgramParameter(p, g.LINK_STATUS)) return null
   g.useProgram(p); const u = Object.fromEntries(['lugar', 'pontos', 'liso'].map(k => [k, g.getUniformLocation(p, k)]))
   g.viewport(0, 0, L, A); g.disable(g.DITHER); g.enable(g.SCISSOR_TEST); g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA); g.clearColor(0, 0, 0, 1); g.pixelStorei(g.UNPACK_COLORSPACE_CONVERSION_WEBGL, g.NONE)
-  bancada.addEventListener('webglcontextlost', perdeu) // daí em diante, o desenho comum
+  bancada.addEventListener('webglcontextlost', perdeu) // use standard drawing from here on
   const recortes = new Map(), nomes = new WeakMap(); let n = 0, usados = 0, liso = false, area = null, fila = []
   function textura(i, sx, sy, w, h) {
     const t = g.createTexture(); g.bindTexture(g.TEXTURE_2D, t); g.texStorage2D(g.TEXTURE_2D, 1, g.RGBA8, w, h)
@@ -69,17 +76,17 @@ function emGl(tela, perdeu) {
     return t
   }
   return {
-    /** A imagem passa para a placa e sai da página. */
+    /** Upload the image to the GPU and release the page copy. */
     guardar(i) { const { width, height } = i, t = textura(i, 0, 0, width, height); i.close(); return { textura: t, width, height, close: () => g.deleteTexture(t) } },
     comecar(suave) { liso = suave },
     abrir(...a) { area = a; fila = [] },
     imagem(i, x, y) { fila.push([i.textura, i.width, i.height, x, y, i.width, i.height, 0]) },
-    /** Da folha de 1996 só vai à placa o desenho que aparece. */
+    /** Upload only the visible sprite from a 1996 sheet. */
     pedaco(folha, sx, sy, w, h, X, Y, W, H) {
       if (!nomes.has(folha)) nomes.set(folha, ++n)
       const chave = `${nomes.get(folha)}/${sx},${sy},${w},${h}`; let r = recortes.get(chave)
       if (r) recortes.delete(chave); else { r = { t: textura(folha, sx, sy, w, h), pontos: w * h }; usados += r.pontos }
-      recortes.set(chave, r) // do mais antigo ao mais novo uso
+      recortes.set(chave, r) // least to most recently used
       fila.push([r.t, w, h, X, Y, W, H, liso ? 1 : 0])
     },
     fechar() {

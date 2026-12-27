@@ -1,9 +1,9 @@
-// Conversa com quem joga. Uma pergunta no meio de uma rotina desfaz a tecla que a causou; com a resposta,
-// a tecla é refeita desde o começo. Assim o estado salvo nunca tem uma rotina pela metade.
+// A prompt during a routine rolls back the key that triggered it. Replay the key from the start with the
+// answer so saves never contain a half-executed routine.
 
 export class Pergunta { constructor(texto) { this.texto = texto } }
 
-/** true = sim. Só há pergunta em resposta a uma tecla. */
+/** True means yes. Only key actions can prompt the player. */
 export function perguntar(j, texto) {
   if (!j.respostas) throw new Error(`pergunta fora de uma tecla: «${texto}»`)
   if (j.respostas.length) return j.respostas.shift() === 'sim'

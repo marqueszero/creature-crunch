@@ -1,4 +1,5 @@
-"""O que a borda ainda corta à vista: desenho que encosta em 0 ou 640, sem peça continuada e sem nada pintado na frente. Uso: lados_sobra.py estados.json [MONTAGEM.png]"""
+"""Find visible cuts at 0 or 640 with no extended sprite or painted foreground to hide them.
+  lados_sobra.py estados.json [COMPOSITE.png]"""
 import sys, json
 import numpy as np
 from PIL import Image, ImageDraw

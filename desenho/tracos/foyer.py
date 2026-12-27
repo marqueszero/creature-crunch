@@ -1,9 +1,10 @@
-# Peças do Foyer desenhadas à mão. Ver amplo_tracos.py e comum_c.py.
+# Hand-drawn Foyer sprites. See amplo_tracos.py and comum_c.py.
 from tracos.comum_c import *
-# WESLEY seção 3: falando para cima. Corpo 576, cabeça 873, olhos 992 (993, 994 descendo), nariz 991.
+# WESLEY section 3. Speaking upward with body 576, head 873, eyes 992 (993 and 994 closing) and nose 991.
 PERFIL = [(377.4, 367.2), (379.1, 368.7), (380.1, 370.9), (381.6, 372.3)]
 def aberta(S, I, quina, s, i, n, frente, ling=None, perfil=PERFIL, h=(-3.2, -1.6), hi=(2.3, 1.5), fa=(.1, .93), fb=(.05, .43), pele=(), vz=()):
-    """Boca aberta de lado, olhando para a direita. S, I = lábios de cima e de baixo, da ponta ao canto. s, i = onde o escuro começa em cada um; n = dentes (de cima, de baixo); frente = a beira do escuro."""
+    """Open mouth in right profile. S and I trace upper and lower lips from tip to corner. s and i mark where
+    the dark area starts. n counts upper and lower teeth. frente bounds the dark area."""
     S, I = liso(*S), liso(*I); D = junta(trecho(S, s, 1), trecho(I, i, 1)[::-1], frente[::-1])
     return camadas([cor(F) for F in pele], [vaza(F) for F in vz], cor(D, VINHO), lingua(*ling, D) if ling else (), tr(frente, GI), dentes(I, hi, n[1], *fb) if n[1] else (), dentes(S, h, n[0], *fa), ('tr', S, G, None), ('tr', I, G, None), tr(perfil))
 def fechada2(S, I, n, perfil, f=.03, **k):
@@ -20,13 +21,13 @@ A998 = fechada2([(381.5, 374.4), (376.4, 375), (371.4, 376.7), (367, 379.7), (36
 A1004 = aberta([(380.7, 375.6), (376, 376.4), (371, 378), (367, 380.7), (363.9, 384.6)], [(379.8, 383.1), (376, 385.2), (371.4, 387.4), (367.4, 388.1), (364.4, 387.2), (363.9, 384.6)], None, .24, .3, (5, 0),
               [(376.6, 380), (377.2, 382.2), (376, 385)], ([(378.2, 379.4), (378, 385.4), (370.4, 389), (370.6, 385), (366, 382.6), (367.4, 380)], liso((377, 380), (376.4, 384.2), (372, 386), (372.2, 383.8), (369, 381.8), (373, 380.6), (377, 380))), [(379.5, 368.8), (379.4, 371), (380, 373.4), (380.8, 375.5)],
               pele=[[(378.8, 369.6), (379.4, 373), (380, 375.4), (371, 378), (364, 384), (361, 384), (364, 377)]], vz=[[(382, 376), (376.6, 377), (377, 384.4), (379.6, 382.8), (382, 382.6)]])
-# WESLEY seção 1, assustado, falando com a cabeça 873 e os olhos 858 (859, 860 descendo)
+# WESLEY section 1. Speaking in fright with head 873 and eyes 858 (859 and 860 closing).
 A863 = aberta([(379.8, 370.7), (376.4, 372.7), (372, 375.1), (367.7, 378)], [(379.3, 379.2), (376, 380.4), (372, 382.9), (367, 386), (367, 382), (367.7, 378)], None, .4, .34, (4, 0),
               [(373.4, 377), (373.7, 379.4), (374.7, 381)], (elipse(369.2, 384.4, 4.6, 2.9, -30), elipse(368.4, 385.3, 3.5, 2, -30)), [], h=(-2.7, -1.7), fa=(.14, .97), pele=[[(379, 371.6), (375, 374), (368, 378), (366.8, 380), (366, 386), (364, 386), (364, 376), (372, 372.6), (377, 370.6)]],
               vz=[[(381, 372), (374, 376), (374, 380.6), (379, 378.8), (381, 379)]])
 A865 = fechada2([(379.7, 371.9), (376.6, 373.7), (371, 376.9), (365.6, 381.4)], [(379.5, 376.6), (375.6, 378.2), (371, 380.8), (366, 384), (365.6, 381.4)], 5, [], f=.08, meio=False,
                 pele=[[(380, 372), (373, 375.6), (365.6, 381), (366, 384.4), (373, 380.6), (379.4, 377.6), (379, 380), (368, 386), (363.6, 384), (365, 378), (374, 373.4), (378.6, 370.8)]])
-# DOGS seção 2: o cachorro caubói falando sobre o corpo 259: a linha do focinho estava cinza e solta
+# DOGS section 2. The talking cowboy dog on body 259 had a detached gray muzzle line.
 def focinho(*P, tira=(), mais=(), g=1.05): return camadas([vaza(F) for F in tira], tr(P, g), *mais)
 FOC = {
  252: focinho((390.4, 334.3), (396, 332.9), (402, 330.9), (406.8, 329.1), tira=[[(388, 334.8), (392, 334.6), (398.6, 332.8), (398.6, 335), (388, 337.4)]], mais=[tr([(406.4, 329.2), (408.2, 329.5), (409.6, 331.1)], .8)]),
@@ -35,7 +36,7 @@ FOC = {
  257: focinho((394.2, 333), (397.2, 332), (400.4, 330.7), (402.4, 330.6), tira=[[(395.4, 332.6), (396.6, 332.4), (396.2, 334), (395, 334)]], mais=[tr([(400.8, 338.4), (402.2, 340), (403.4, 341.6)], 1)]),
  258: focinho((393.6, 333.6), (397, 332.6), (400.6, 331.2), (403, 330), tira=[[(393.6, 334.4), (400.2, 332), (400.6, 334), (393.6, 336)]], mais=[tr([(412.6, 333.6), (412.2, 337), (411.9, 341)], .95)]),
 }
-# PICTURE: o rosto do quadro (842) falando; nariz e queixo eram riscos soltos
+# PICTURE. The speaking portrait (842) had detached strokes for its nose and chin.
 AZ = (182, 200, 206)
 NQ = [cor([(337.4, 203.9), (340, 204.2), (342.4, 206), (342.4, 208.6), (338.6, 209.2), (335.4, 209.4), (336.4, 207)], AZ), volta(elipse(338.8, 206.6, 1.9, 1.15, -12), AZ, .66)]
 QUADRO = {
@@ -54,7 +55,8 @@ D = {**FOC, **QUADRO, 866: A866, 995: BEICO,
  991: camadas(nariz(375, 371.4, 1.95, 1.35), de_novo=True),
  996: A996, 997: A997, 998: A998, 1004: A1004,
  1007: camadas(cor([(376.8, 368.4), (379.3, 367.6), (380, 369.6), (381.1, 371.6), (383, 373.2), (383, 374.4), (376, 377.8), (370, 381.4), (364, 384.6), (360.6, 383.4), (361.4, 376), (368, 374.6), (376, 373.2)]), zigue((383.6, 373.6), (380, 374.3), (375, 376.1), (371.2, 378.4), (368.4, 380.5), pontas=[(367.8, 377), (365.2, 381), (364.7, 378), (361.9, 383.4)]), tr([(379.4, 367.6), (379.9, 369.4), (381, 371.6), (383.6, 373.6)])),
- # a piscada 858, 859, 860 (os olhos são de amplo_olhos.py): o fiapo entre o nariz e o beiço, e o nariz torto da 860
+ # blink 858, 859, 860. Fix the stray line between nose and lip and the crooked nose in 860. See
+ # amplo_olhos.py for eyes.
  858: camadas(cor([(374.9, 371.4), (375.5, 370.6), (376.4, 370.3), (377, 370.6), (376.6, 371.6), (375.2, 372.8), (374.7, 372.6)])),
  859: camadas(cor([(371.3, 370.8), (373, 369.9), (376, 370.6), (377, 370.7), (376.6, 371.9), (374, 373.5), (371.6, 374.1), (369.9, 373.8), (370.2, 372.6)]), nariz(373.2, 371.9, 2.1, 1.15, -8)),
  860: camadas(cor([(371.4, 371.6), (373, 371), (376.4, 371.2), (377.6, 372), (376.8, 372.7), (374, 374.3), (371, 374.8), (370, 374.3), (370.5, 373)]), nariz(373.5, 372.6, 2.1, 1.1, -8)),

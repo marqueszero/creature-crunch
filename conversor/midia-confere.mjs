@@ -1,5 +1,5 @@
-// Abre o pacote de volta e compara com o disco, ponto a ponto e amostra a amostra.
-//   node conversor/midia-confere.mjs [--manifesto <somas dos fundos>] [--disco …] [--pacote …] [--amostras <pasta>] [--processos 3]
+// Read the package back and compare it to the disc pixel by pixel and sample by sample.
+//   node conversor/midia-confere.mjs [--manifesto <background checksums>] [--disco …] [--pacote …] [--amostras <directory>] [--processos 3]
 import { pastaDaAventura, DISCO, PACOTE } from './pastas.mjs'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { execFile } from 'node:child_process'
@@ -15,10 +15,10 @@ const { values: op } = parseArgs({ options: {
   manifesto: { type: 'string', default: join(import.meta.dirname, 'fundos-1996.sha256') },
   pacote: { type: 'string', default: PACOTE },
   amostras: { type: 'string' }, processos: { type: 'string', default: '3' },
-  parte: { type: 'string', default: '1/1' }, // «2/3» confere só a segunda de três partes, para rodar em paralelo
+  parte: { type: 'string', default: '1/1' }, // "2/3" checks just the second of three partitions so checks can run in parallel
 } })
 const [PARTE, PARTES] = op.parte.split('/').map(Number)
-const AMOSTRAS = [ // cena, vídeo (sem nome = o de mais faixas), escolhidos para cobrir pele, brilho, borda e texto
+const AMOSTRAS = [ // scene and video for skin, highlights, edges and text coverage. An empty name selects the video with the most tracks
   ['Lab', 'WESLEY'], ['Lab', 'BRIAN'], ['Intro Sc.B'], ['Intro Sc.K'], ['Intro Drod Closeup'], ['Bathroom'], ['Foyer'],
   ['Game Room'], ['Kitchen'], ['Green House'], ['Pool'], ['Hall Closet', 'AIRPLANE'], ['Titles', 'TITLES'], ['Outro Sc.24'],
 ]
@@ -49,7 +49,7 @@ async function confereSom(base, sons, pcms) {
 
 async function confereCena(nome) {
   const m = pacote.cenas[nome], d = lerCena(op.disco, nome), dir = join(op.pacote, 'cenas', m.pasta)
-  // O pacote do disco sem os arquivos de 256 cores só difere em chaves vazias.
+  // Omitting the 256-color files changes only empty keys in the package.
   const semVazias = v => JSON.stringify(Object.entries(v.videos).filter(e => e[1].length).sort())
   for (const k of ['pasta', 'largura', 'altura', 'folhas', 'desenhos', 'sons']) if (JSON.stringify(m[k]) !== JSON.stringify(d.midia[k])) erra(`${nome}: midia.json difere do disco em ${k}`)
   if (semVazias(m) !== semVazias(d.midia)) erra(`${nome}: midia.json difere do disco em videos`)
@@ -75,7 +75,7 @@ async function confereCena(nome) {
   await confereSom(dir, m.sons, d.pcms)
 }
 
-/** Quadro do meio sobre o fundo, com a conta do navegador, só com o que está no pacote. */
+/** Composite the middle frame over the background using the browser's math and only the packaged data. */
 function montar(nome, qual, m, rgb, folhas) {
   const secoes = v => m.videos[v].map((s, i) => [v, i, s])
   const candidatas = (qual ? secoes(qual) : Object.keys(m.videos).flatMap(secoes)).sort((a, b) => b[2].faixas.length - a[2].faixas.length || b[2].quadros - a[2].quadros)

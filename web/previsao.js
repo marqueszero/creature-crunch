@@ -1,35 +1,38 @@
-// O que vem pela frente. O jogo é exato: sem clique nem tecla, os próximos quadros já estão decididos, sorteio incluído.
-// Uma cópia sem tela nem som anda alguns segundos na frente e conta quais desenhos, sons e cenas vêm. Não muda
-// nada no jogo de verdade. Um clique, uma resposta ou um save aberto mudam o futuro: a cópia recomeça dali.
+// Without input the next frames are deterministic, including random draws. Run a silent, headless copy a few
+// seconds ahead to predict drawings, sounds and scenes without changing the live game.
+// Restart prediction after a click, prompt response or loaded save changes the future.
 const LONGE = 24 * 12, POR_VEZ = 8
 
-/** `novo`: cria um jogo igual ao que está na tela. */
+/** `novo` creates a copy of the game on screen. */
 export function criarPrevisao(novo) {
   let copia = null, fila = [], ate = 0, parada = false, velho = true, agora = 0
-  const cenas = new Map(), sons = new Map() // quem vem → o primeiro e o último quadro em que faz falta
+  const cenas = new Map(), sons = new Map() // upcoming asset → first and last frames needing it
   const marcar = (mapa, chave) => { const q = mapa.get(chave); if (q) q[1] = ate; else mapa.set(chave, [ate, ate]) }
   const chave = q => JSON.stringify([q.cena, q.camadas])
   function andar() {
     const antes = copia.estado().quadros
     copia.avancar()
     ate = copia.estado().quadros
-    if (ate === antes) { parada = true; return } // uma pergunta aberta: dali em diante depende da resposta
+    if (ate === antes) { parada = true; return } // stop at an open prompt because later frames depend on the answer
     const q = copia.quadro()
     fila.push({ quadro: ate, cena: q.cena, camadas: q.camadas, chave: chave(q) })
     marcar(cenas, q.cena); for (const n of copia.cenas().preparar) marcar(cenas, n)
     for (const v of copia.vozes()) marcar(sons, v.cena === null ? `/${v.arquivo}` : `${v.cena}/${v.arquivo}`)
   }
   return {
-    /** Quem joga mexeu em algo: o que estava previsto não vale mais. */
+    /** player input invalidated the forecast */
     mudou() { velho = true },
-    /** Nada mexeu no jogo desde a última vez que se olhou. */
+    /** Nothing has changed since the last prediction check. */
     emDia: () => !velho,
-    /** Avisa sozinho a cada clique, tecla, resposta ou save aberto neste jogo. */
+    /** Invalidate predictions automatically on every click, key, response or loaded save in this game. */
     vigiar(jogo) {
       for (const nome of ['ponteiro', 'tecla', 'responder', 'restaurar']) { const faz = jogo[nome]; jogo[nome] = (...a) => { velho = true; return faz(...a) } }
       velho = true; return jogo
     },
-    /** Os próximos `perto` quadros, em ordem: [{ quadro, cena, camadas }]. A cada chamada a cópia vai um pouco mais longe. */
+    /**
+     * Return the next `perto` frames in order as [{ quadro, cena, camadas }] (frame, scene, layers). Advance
+     * the copy a little farther on each call.
+     */
     olhar(jogo, perto) {
       agora = jogo.estado().quadros
       while (fila.length && fila[0].quadro < agora) fila.shift()
@@ -41,13 +44,13 @@ export function criarPrevisao(novo) {
       for (let n = 0; !parada && ate - agora < LONGE && (ate - agora < perto || n < POR_VEZ); n++) andar()
       return fila.slice(0, perto)
     },
-    /** Tudo o que já se previu, em ordem. */
+    /** Return all predictions so far in order. */
     tudo: () => fila,
-    /** As cenas que vão ser mostradas ou carregadas até onde a cópia já chegou, da mais próxima à mais distante. */
+    /** List scenes shown or loaded within the forecast, nearest first. */
     cenas: () => [...cenas].filter(([, [, fim]]) => fim > agora).map(([nome]) => nome),
-    /** Os sons que vão tocar, [cena | null, arquivo], na ordem; `quantos`: só os que fazem falta nesses quadros. */
+    /** List sounds in playback order as [scene or null, file]. `quantos` limits the lookahead in frames. */
     sons: (quantos = Infinity) => [...sons].filter(([, [de, fim]]) => fim > agora && de <= agora + quantos).map(([k]) => { const i = k.indexOf('/'); return [i ? k.slice(0, i) : null, k.slice(i + 1)] }),
-    /** Para onde vai quem pular a abertura agora, ou null. */
+    /** Return the destination of skipping the intro now, or null. */
     depoisDaAbertura(jogo, naAbertura) {
       const c = novo(); c.restaurar(jogo.salvar()); c.tecla(27)
       if (c.pedido()) c.responder('sim')

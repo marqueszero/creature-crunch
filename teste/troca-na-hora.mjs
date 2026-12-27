@@ -1,5 +1,6 @@
-// A arte troca na hora? Mede do clique até o quadro inteiro da outra arte na tela, nos dois sentidos, com o jogo andando e com a tela parada, e procura tela preta no caminho.
-// Uso: node teste/troca-na-hora.mjs [endereço]     CENA="Foyer"   LIMITE=80 (ms)
+// Time both art switches from click to fully drawn replacement, while playing and paused. Check for black
+// frames during the switch.
+//   node teste/troca-na-hora.mjs [URL]    CENA="Foyer"   LIMITE=80 (ms)
 import { criarJogo } from '../motor/jogo.js'
 import { abrir, dormir } from './navegador.mjs'
 import { abrirPacote, json, PARTIDA_1996 } from './pacote.mjs'
@@ -24,13 +25,15 @@ try {
   for (const parado of [false, true]) {
     if (parado) await n.js(`document.querySelector('[data-acao=pausar]').click()`)
     for (const qual of ['1996', 'nova', '1996', 'nova']) {
-      // Como uma pessoa: o mouse sai do palco, os comandos aparecem, e meio segundo depois ele chega ao botão. É nesse meio tempo que as folhas de 1996 se abrem.
+      // Simulate a player moving offstage. The controls appear and the pointer reaches the button half a
+      // second later. The 1996 sheets decode during that interval.
       const [x, y] = await n.js(`(() => { const r = document.querySelector('#barra [data-arte="${qual}"]').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2] })()`)
       await n.mover(x, 3); await dormir(500); await n.mover(x, y)
       r.push({ qual, parado, ...await troca(qual) }); await dormir(700)
     }
   }
-  // A janela acabou de mudar e a arte pedida ainda vem a caminho: o acerto de tamanho, 400 ms depois, não pode desfazer o clique.
+  // Resize just before the click. The size adjustment 400 ms later must preserve the
+  // requested art even while it loads.
   const janela = await n.js(`(async () => {
     const t = pacote.trazer, dormir = ms => new Promise(ok => setTimeout(ok, ms)), veio = []
     pacote.trazer = async (...a) => { await t(...a); if (!a[2]) await dormir(300) }

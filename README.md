@@ -74,7 +74,7 @@ The original discs are kept by the Internet Archive: the [Brazilian](https://arc
 | `jogo/` | the game data: art, voices, music and script |
 | `docs/` | these texts |
 
-The folder names and the comments in the code are in Portuguese.
+The code comments are in English. Folder names and identifiers are in Portuguese.
 
 ## How it was made
 

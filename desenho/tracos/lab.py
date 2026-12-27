@@ -1,7 +1,8 @@
-# Peças do Lab desenhadas à mão. Ver amplo_tracos.py e comum_c.py.
+# Hand-drawn Lab sprites. See amplo_tracos.py and comum_c.py.
 from tracos.comum_c import *
-# WESLEY seção 2, de lado e de costas para nós, falando (corpo 177): as duas bocas abertas tinham o escuro manchado e linha solta
-RABICHO = cor([(357.8, 348.7), (360, 349), (363, 350.6), (363.4, 352), (361, 351.4), (359, 350.3)])      # a sobra do risco do nariz por cima da bochecha
+# WESLEY section 2, speaking in profile and facing away (body 177). Both open mouths had mottled
+# interiors and loose lines.
+RABICHO = cor([(357.8, 348.7), (360, 349), (363, 350.6), (363.4, 352), (361, 351.4), (359, 350.3)])      # remaining nose stroke over the cheek
 D = {
  583: camadas(cor([(356.4, 350.6), (360, 350.4), (366.6, 352.6), (366.6, 357.6), (362, 358.6), (356, 358), (353.6, 357), (353.4, 355.4), (356.2, 355.6)]), RABICHO, vaza([(352.9, 353.8), (354.3, 351), (355.8, 351.7), (355.3, 353.4), (355.5, 355.3), (353.6, 354.6)]), cor([(355.9, 351.2), (359.4, 352.7), (362.4, 354.9), (358.8, 355.7), (355.6, 355.3)], VINHO),
               tr([(354, 350.1), (356.2, 351.2), (359.4, 352.7), (362.4, 354.9)], .78), cor([(357.6, 356), (358.8, 355.4), (359.7, 354), (360.6, 355.3), (361.3, 354.5), (362.4, 355), (361.4, 356.2)]), tr([(352, 354.2), (355.4, 355.4), (358.4, 355.9)], .76), tr([(358.2, 355.9), (358.8, 355.8), (359.7, 354), (360.6, 355.7), (361.2, 354.5), (362.6, 355.6)], .6, False), tr([(355.9, 351.4), (355.4, 353.2), (355.7, 355.3)], .6), tr([(352, 354.2), (352.7, 356.4), (354, 358.7)], .78),
@@ -13,15 +14,17 @@ D = {
               tr([(354.6, 350.6), (357.6, 351.7), (360, 353.6), (362.2, 358)], .8), cor([(357.6, 357), (358.7, 356.4), (359.8, 355), (360.4, 356.8), (361.2, 356.2), (362.2, 358), (360.6, 358.4)]), tr([(351.4, 355.1), (355.4, 355.5), (358.2, 356.5)], .78), tr([(358, 356.4), (358.8, 356.7), (359.8, 355), (360.5, 357.4), (361.2, 356.2), (362.4, 358.3)], .6, False), tr([(357.3, 352.1), (356.3, 353.6), (356.4, 355.5)], .6),
               cor([(356.6, 346.6), (360, 347.6), (364.6, 351), (367, 355.4), (366.4, 356.4), (362, 352.2), (358.6, 349.6)]), cor([(360.4, 350), (362.2, 350), (366.4, 356), (366.4, 358.4), (363, 358.8), (361.6, 354)]), tr([(361.4, 351), (363.4, 352.7), (364.8, 354.6), (365.4, 356.2)], .72)),
  586: camadas(cor([(358.4, 353.4), (359.6, 352.7), (360.2, 351.6), (361.1, 353), (361.7, 352.6), (363, 354.6), (362, 355.4), (359.6, 354.6)]), tr([(356.8, 352.3), (358.6, 352.9), (359.4, 353.3), (360.2, 351.8), (361.1, 353.7), (361.7, 352.6), (363, 355)], .6, False), cor([(363.6, 352.6), (366.8, 353), (367, 357), (363.4, 357)]), tr([(364.2, 353.2), (365.4, 354.4), (365.2, 356), (363.9, 356.7)], .72)),
- # os cantos sem pontas das falas de lado e de costas
+ # missing lip tips while talking in profile and facing away
  432: camadas(cor([(353.6, 346.8), (357, 346.4), (359.6, 348.4), (359.4, 351.6), (357, 354), (353.4, 354)]), tr([(359.6, 347.9), (358.5, 350.5), (357.4, 347.5), (356.2, 351.3), (355.2, 348.6), (354, 352.6)], .66, False)),
  567: camadas(cor([(444.8, 332), (451.4, 332), (451.4, 337.2), (450.6, 338.6), (445.6, 338.8)]), dentes(liso((451, 335.3), (454.6, 335), (458.4, 336), (462.4, 337.5)), 0, 5, outra=liso((451, 335.5), (454.4, 337.2), (458, 338.9), (461.6, 340.1)), g=.74, gd=.45), tr([(451.2, 335.4), (450.1, 332.7), (448.9, 336.3), (447.7, 333.4), (446.2, 337.4)], .66, False)),
  568: camadas(cor([(446, 331.6), (452, 331.6), (452.6, 335.9), (452.6, 338.2), (446, 338.8)]), tr([(454, 336.6), (451.3, 336.9), (450.3, 332.7), (449, 336.9), (447.8, 333.5), (446.2, 338)], .72, False)),
 }
 
-# Varredura final, 23/12: três quadros da andada (614 a 616) saíram moles da folha, com a beira do traço desfocada (medida .33 a .42; as vizinhas, .49)
+# 23 Dec. Three walk frames (614–616) had soft stroke edges on the sheet, measuring .33–.42
+# versus .49 in adjacent frames.
 def nitido(r=.55, passo=3):
-    """Aperta a beira do traço sem mudar o desenho: cada ponto vai para a cor vizinha mais clara ou mais escura (num raio de r pontos), a que estiver mais perto da dele; não nasce cor nova."""
+    """Sharpen stroke edges without changing the shape. Move each point toward the closer light or dark
+    neighbor within radius r, keeping colors within the local range."""
     def f(u, canto):
         from scipy import ndimage as ndi
         h, w = u.shape[:2]; g = np.clip(ndi.zoom(u, (passo, passo, 1), order=1, grid_mode=True, mode='nearest'), 0, 1); a = g[..., 3]; c = g[..., :3] / np.maximum(a, .02)[..., None]; c = np.where(a[..., None] < .25, 0, np.minimum(c, 1)); y = c @ np.array([.3, .59, .11], np.float32)

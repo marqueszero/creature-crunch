@@ -1,6 +1,9 @@
-"""Salas largas e peças continuadas, do ampliado ao formato do pacote-4k.
-Uso: lados_pacote.py RAIZ pasta …   lê RAIZ/{1x,folhas,quatro}; grava RAIZ/pronto/<pasta>/: largo-g.webp, largo-p.webp e, se há peça continuada, pecas-g.bin, pecas-p.bin e pecas.json
-pecas.json = { g: { "<desenho>": [inicio, bytes, X, Y, L, A] }, p: {…} }, com os mesmos campos do arte.json; vale para todo desenho igual a esse (mesmo recorte e lugar)."""
+"""Convert wide rooms and extended sprites to pacote-4k format.
+  lados_pacote.py ROOT folder …
+Read ROOT/{1x,folhas,quatro}. Write largo-g.webp and largo-p.webp under ROOT/pronto/<folder>/ plus
+pecas-g.bin, pecas-p.bin and pecas.json for extensions.
+Like arte.json, pecas.json maps each drawing ID under g and p to [offset, bytes, X, Y, width, height]. Reuse
+entries for identical crops at the same position."""
 import sys, os, json, glob
 import numpy as np
 from PIL import Image
@@ -13,11 +16,11 @@ from lados_folhas import moldura
 import amplo_assina, desenha, fundos4k
 NOME = {c['pasta']: n for n, c in MIDIA['cenas'].items()}
 MACIAS = {'lab-game', 'bedroom-2-closeup', 'library-closeup', 'lab-closet-closeup',
-          'final', 'credits', 'intro-sc-b', 'intro-sc-f', 'intro-sc-h', 'intro-sc-s', 'intro-sc-u', 'intro-drod-closeup', 'laundry-room-closeup', 'dining-room-closeup'}   # fundo desfocado: o ampliador dá borda dura à mancha macia; aqui a ampliação é lisa (a lista igual está no lados_lote.sh)
+          'final', 'credits', 'intro-sc-b', 'intro-sc-f', 'intro-sc-h', 'intro-sc-s', 'intro-sc-u', 'intro-drod-closeup', 'laundry-room-closeup', 'dining-room-closeup'}   # enlarge blurred backgrounds smoothly to avoid hardening soft patches
 def macia(R, n):
-    g = Image.open(f'{R}/../arte/fundos/{n}/fundo-g.webp').convert('RGB'); o = Image.open(f'{R}/1x/{n}.png').convert('RGB'); o.paste(g.resize((640, 480), Image.BOX), (107, 0)); g = np.asarray(g, np.float32)   # o miolo que conta é o do pacote, já consertado
+    g = Image.open(f'{R}/../arte/fundos/{n}/fundo-g.webp').convert('RGB'); o = Image.open(f'{R}/1x/{n}.png').convert('RGB'); o.paste(g.resize((640, 480), Image.BOX), (107, 0)); g = np.asarray(g, np.float32)   # use the corrected package center as the reference
     c = 107 - 480 / 4.5; a = np.asarray(o.resize((3840, 2160), Image.BICUBIC, box=(c, 0, c + 3840 / 4.5, 480)), np.float32).copy(); q = np.linspace(1, 0, 90); q = q * q * (3 - 2 * q); lisa = lambda z: ndi.gaussian_filter1d(z.mean(1), 10, axis=0)[:, None]
-    a[:, 390:480] += lisa(g[:, :4] - a[:, 476:480]) * q[::-1, None]; a[:, 3360:3450] += lisa(g[:, -4:] - a[:, 3360:3364]) * q[:, None]   # o degrau de tom que sobra na emenda se desfaz em 20 px
+    a[:, 390:480] += lisa(g[:, :4] - a[:, 476:480]) * q[::-1, None]; a[:, 3360:3450] += lisa(g[:, -4:] - a[:, 3360:3364]) * q[:, None]   # fade the remaining color step over 20 px at the seam
     return a.clip(0, 255).round().astype(np.uint8)
 def largo(R, n, sai):
     if n in MACIAS: im = Image.fromarray(macia(R, n)); im.save(sai + '/largo-g.webp', quality=92, method=4); im.resize((1920, 1080), Image.LANCZOS).save(sai + '/largo-p.webp', quality=92, method=4); return 0.

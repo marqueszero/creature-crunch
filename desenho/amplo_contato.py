@@ -1,4 +1,5 @@
-"""Folhas de contato: 1996 e o novo lado a lado, lidos do pacote pronto. Uso: amplo_contato.py PACOTE CENA PASTA_SAIDA [--so i,j,…] [--fator 6] [--fundo r,g,b] [--larg 2000 --alto 1700]"""
+"""Contact sheets comparing 1996 and new art from the finished package.
+  amplo_contato.py PACKAGE SCENE OUTPUT_DIR [--so i,j,…] [--fator 6] [--fundo r,g,b] [--larg 2000 --alto 1700]"""
 import sys, os, io, json
 import numpy as np
 from PIL import Image, ImageDraw

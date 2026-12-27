@@ -11,31 +11,32 @@ const $ = id => document.getElementById(id)
 const palco = $('palco'), pincel = criarPincel(palco, () => { pacote?.redesenho?.esvaziar(); pintarTudo() }), corpo = document.body, caixa = $('caixa')
 const opcoes = new URLSearchParams(location.search)
 const QUADRO_MS = 1000 / 24
-// Os jogos salvos só se copiam entre aparelhos pelo endereço da casa, que tem porta; no site público, cada um fica no seu navegador.
+// Sync across devices only with an explicit port. On the public site saves stay in the browser.
 const saves = criarSaves(location.port !== '' && (!opcoes.has('depurar') || opcoes.has('saves'))), { ler } = saves
 let pacote, som, jogo, previsao, escala = 1, fator = 1, pausado = false, carregando = false, sujo = true, ponto = null, ultimoSalvo = 0
-let desde = 0 // quando este jogo foi aberto neste aparelho
-let clique = null // no passeio pelos capítulos: [quadro, x, y, 'e' | 'd'], o clique que faz o momento acontecer
+let desde = 0 // when this game was opened on this device
+let clique = null // chapter tour trigger as [frame, x, y, 'e' (left) or 'd' (right)]
 
-// ---------- tela ----------
+// ---------- display ----------
 function medir() {
   const arte = pacote?.arte ?? '1996', nova = arte !== '1996'
   let cabe = Math.min(innerWidth / 640, innerHeight / 480), faixa = 0
-  // «Anterior» e «próximo» ficam fora do palco; sem sobra em volta dele, o palco cede uma faixa embaixo.
+  // Keep Previous and Next outside the stage. Reserve a strip below it when margins are too small.
   const lado = (innerWidth - 640 * cabe) / 2, emVolta = (innerHeight - 480 * cabe) / 2, noPasseio = !!capitulos.passeio()
   if (noPasseio && lado < 62 && emVolta < 62) cabe = Math.min(innerWidth / 640, (innerHeight - (faixa = 64)) / 480)
   palco.style.bottom = `${faixa}px`; corpo.classList.toggle('passeio-embaixo', noPasseio && lado < 62)
-  // A redesenhada ocupa um número par de pontos da tela na largura: em janela par, o palco centrado cai em ponto inteiro.
+  // Give redrawn art an even width so the centered stage lands on whole pixels in an even-width window.
   if (nova) cabe = Math.floor(640 * cabe * devicePixelRatio / 2) * 2 / devicePixelRatio / 640
   escala = cabe
-  // 1996 amplia por número inteiro, sem borrar; a redesenhada é montada no tamanho dela. O navegador reduz ao tamanho certo.
+  // Scale original art by a whole number to avoid blur. Composite redraws at native size. Let the browser
+  // downscale both to fit.
   fator = nova ? TAMANHOS[arte].escala : Math.max(1, Math.min(6, Math.ceil(cabe * devicePixelRatio)))
   palco.width = 640 * fator; palco.height = 480 * fator
   palco.style.width = `${640 * cabe}px`; palco.style.height = `${480 * cabe}px`
   sujo = true; naTela = null; pendente = null; pintado = null
   cursorAtual = undefined
 }
-let desenhado = '' // o último quadro que foi inteiro à tela: o mouse passeando sobre ele só mexe no cursor
+let desenhado = '' // last fully displayed frame. Mouse movement over it updates only the cursor.
 function desenhar() {
   const q = jogo.quadro(), este = `${jogo.estado().quadros} ${pacote.arte} ${JSON.stringify([q.fundo, q.camadas])}`
   if (pintado && este === desenhado && previsao.emDia()) return mostrarCursor(q)
@@ -43,23 +44,27 @@ function desenhar() {
   if (pacote.arte === '1996') aquecer(q)
   mostrarCursor(q)
   desenhado = pronta ? este : ''
-  if (!pronta) sujo = true // as imagens do quadro ainda vêm: a tela segue com o anterior, inteiro
+  if (!pronta) sujo = true // images still loading. Keep the previous complete frame visible.
   esperarRede()
 }
-// A sala abre antes de tudo dela chegar. Se um clique pede um desenho ou um som que ainda está na rede, o jogo e o som param juntos até ele chegar.
+// Open rooms before all assets arrive. If a click needs a drawing or sound still in transit, pause gameplay
+// and audio together until it arrives.
 let esperando = false, naoEspere = 0
 async function esperarRede() {
   if (esperando || pausado || carregando || !som.andando() || performance.now() < naoEspere) return
   const pecas = pacote.arte === '1996' ? [] : montar(jogo.quadro()).pecas
-  const vozes = jogo.vozes().filter(v => !som.tocando.has(v.id) && !pacote.somPronto(v.cena, v.arquivo)) // a que já toca pode ser de uma sala que saiu da memória
-  if (!vozes.length && (!pecas.length || pacote.redesenho.baixadas(pecas))) return // já veio: só falta abrir
+  const vozes = jogo.vozes().filter(v => !som.tocando.has(v.id) && !pacote.somPronto(v.cena, v.arquivo)) // a playing sound can belong to an unloaded room
+  if (!vozes.length && (!pecas.length || pacote.redesenho.baixadas(pecas))) return // downloaded and awaiting decode
   esperando = carregando = true
   som.parar()
-  try { await Promise.all([pecas.length && pacote.redesenho.baixar(pecas), ...vozes.map(v => pacote.som(v.cena, v.arquivo))]) } catch (erro) { console.warn(erro); naoEspere = performance.now() + 10000 } // não vem: o jogo segue sem ele
+  try { await Promise.all([pecas.length && pacote.redesenho.baixar(pecas), ...vozes.map(v => pacote.som(v.cena, v.arquivo))]) } catch (erro) { console.warn(erro); naoEspere = performance.now() + 10000 } // unavailable. Continue without it.
   esperando = carregando = false; sujo = true
   if (jogo && !pausado && !document.hidden) som.seguir()
 }
-/** O que vem aí de uma cena: os desenhos dos dois primeiros segundos dela, que ela espera para abrir; os seguintes, segundo a segundo, até onde se sabe; e os sons. */
+/**
+ * Predict a scene's first two seconds of drawings for startup, then one-second groups as far ahead as
+ * possible, plus sounds.
+ */
 function oQueVem(cena) {
   const vistos = new Set(), ja = [], depois = []; let n = 0
   if (jogo) for (const f of [jogo.quadro(), ...previsao.olhar(jogo, 288)]) {
@@ -69,7 +74,7 @@ function oQueVem(cena) {
   }
   return [ja, depois.filter(Boolean), n ? new Set(previsao.sons().filter(([c]) => c === cena).map(([, arquivo]) => arquivo)) : null]
 }
-/** A sala do quadro ainda não chegou: sem ela o palco sairia preto, e passaria por pintado. Fica a imagem anterior. */
+/** Keep the previous image until the room loads. Otherwise a black stage would count as a completed frame. */
 const semSala = q => !!q.fundo && !pacote.vista(q.fundo)
 function desenhar1996(q) {
   if (semSala(q)) return false
@@ -85,8 +90,8 @@ function desenhar1996(q) {
   return true
 }
 
-// Quase toda a sala fica parada de um quadro para o outro: só se pinta de novo o pedaço em que as peças mudaram.
-let pintado = null // as peças que estão na tela, sem as imagens; null: pintar tudo
+// Most of the room stays still between frames. Repaint only regions where sprites changed.
+let pintado = null // visible sprites without image data. Null requests a full repaint.
 function repintar(pecas, liso) {
   const { width: W, height: H } = palco, partes = pintado ? ondeMudou(pintado, pecas, W, H) : [[0, 0, W, H]]
   pincel.comecar(liso)
@@ -97,14 +102,14 @@ function repintar(pecas, liso) {
   }
   pintado = pecas.map(({ k, x, y, w, h }) => ({ k, x, y, w, h }))
 }
-// A placa pode perder a tela (troca de placa, aparelho que dormiu): na volta, pinta tudo.
+// Redraw everything after graphics context loss, for example after sleep or a GPU switch.
 const pintarTudo = () => { pintado = naTela = null; sujo = true }
 palco.addEventListener('contextrestored', pintarTudo)
 document.addEventListener('visibilitychange', () => { if (!document.hidden) pintarTudo() })
 
-// Um quadro redesenhado só vai à tela com todas as peças abertas, então ninguém pisca nem aparece pela metade.
-// Se a máquina se atrasa, o quadro que esperava aparece assim que fica pronto, e depois vem o mais novo.
-const ADIANTE = 12, ADIANTE_SALA = 36 // quadros pedidos antes: meio segundo; cenário, que demora mais a abrir, um e meio
+// Wait for every sprite before showing a redrawn frame to prevent flicker or partial figures.
+// If decoding falls behind, show the waiting frame as soon as it is ready, then the latest one.
+const ADIANTE = 12, ADIANTE_SALA = 36 // request frames half a second ahead and slower backgrounds a second and a half ahead
 let naTela = null, pendente = null
 function montar(q, ver = pacote.vista) {
   const f = ver(q.fundo), pecas = []
@@ -113,14 +118,17 @@ function montar(q, ver = pacote.vista) {
   for (const [cena, d] of q.camadas) {
     const v = ver(cena)
     if (v?.nova) pecas.push([d, v.nova])
-    else if (v) { // a redesenhada desta cena não veio: vale a de 1996
+    else if (v) { // fall back to 1996 art for scenes without a redraw
       const [folha, sx, sy, w, h, x, y] = pacote.midia.cenas[cena].desenhos[d]
       pecas.push([() => pincel.pedaco(v.folhas[folha], sx, sy, w, h, x * fator, y * fator, w * fator, h * fator), null, { k: `1996/${cena}/${d}`, x: x * fator, y: y * fator, w: w * fator, h: h * fator }])
     }
   }
-  return { chave: JSON.stringify([q.fundo, q.camadas, q.camadas.some(([c]) => !ver(c))]), pecas } // com peça faltando é outro quadro: quando ela chega, pinta-se de novo
+  return { chave: JSON.stringify([q.fundo, q.camadas, q.camadas.some(([c]) => !ver(c))]), pecas } // a missing sprite changes frame identity so its arrival triggers a repaint
 }
-/** As imagens dos quadros que vêm, na ordem em que aparecem. Quadro de outra sala traz o cenário dela; o da mesma já está na tela. */
+/**
+ * List upcoming images in display order. Include backgrounds for other rooms since the
+ * current one is already visible.
+ */
 function queVem(q, frente) {
   const pecas = [], vistos = new Set(), pedir = (chave, qual, c) => { if (c && !vistos.has(chave)) { vistos.add(chave); pecas.push([qual, c]) } }
   const cenario = cena => { const c = pacote.vista(cena)?.nova; if (c?.fundo) pedir(`${cena}/fundo`, 'fundo', c) }
@@ -131,7 +139,7 @@ function queVem(q, frente) {
 function redesenhar(q, frente) {
   if (semSala(q)) return false
   const arte = pacote.redesenho, agora = montar(q), proximas = queVem(q, frente), igual = agora.chave === naTela
-  arte.baixar(agora.pecas).catch(() => {}) // o que ainda estiver na rede, num pedido só
+  arte.baixar(agora.pecas).catch(() => {}) // combine remaining network reads in one request
   arte.prender([...agora.pecas, ...!igual && pendente?.pecas || [], ...proximas], pacote.arte, jogo.estado().quadros)
   if (igual) { pendente = null; adiantar(proximas); return true }
   let imagens = arte.juntar(agora.pecas), feito = agora
@@ -142,7 +150,7 @@ function redesenhar(q, frente) {
   else if (imagens || !pendente) pendente = agora
   return pendente === null
 }
-/** Com a de 1996 na tela, a redesenhada do mesmo quadro vai se abrindo por trás, para a troca não esperar. */
+/** While showing original art, decode the same redrawn frame in the background for instant switching. */
 let aquecido = 0
 function aquecer(q) {
   if (aquecido++ % 6 || !pacote.outra(q.fundo)?.nova) return
@@ -162,10 +170,11 @@ function mostrarCursor(q) {
   palco.style.cursor = id === -1 ? 'none' : imagemDoCursor(id)
 }
 function imagemDoCursor(id) {
-  // O roteiro pede o cursor 48 para o Brian (Bedroom 1 Closet, Hall 3) e só existem 0 a 9: o PIXRUN lê um ponteiro nulo, e a seta some em cima dele.
+  // The script requests cursor 48 for Brian in Bedroom 1 Closet and Hall 3. Only 0–9 exist, so PIXRUN reads a
+  // null pointer and the arrow disappears over him.
   const c = pacote.cursores[id]
   if (!c) return 'none'
-  const n = Math.max(1, Math.min(4, Math.round(escala))), chave = `${id}/${n}` // 128 px é o maior cursor que o navegador aceita
+  const n = Math.max(1, Math.min(4, Math.round(escala))), chave = `${id}/${n}` // browsers cap cursor size at 128 px
   if (!cursores.has(chave)) {
     const t = document.createElement('canvas'); t.width = c.w * n; t.height = c.h * n
     const p = t.getContext('2d'); p.imageSmoothingEnabled = false; p.drawImage(c.imagem, 0, 0, t.width, t.height)
@@ -174,11 +183,12 @@ function imagemDoCursor(id) {
   return cursores.get(chave)
 }
 
-// ---------- relógio ----------
-let cenaNaTela = null, depoisDaAbertura = null // a sala em que cai quem pular a abertura
+// ---------- clock ----------
+let cenaNaTela = null, depoisDaAbertura = null // room reached by skipping the intro
 const buscarCena = nome => { if (nome && !pacote.pronta(nome)) pacote.preparar(nome).catch(e => e.largada || console.warn(e)) }
 async function garantirCenas() {
-  // As que o roteiro mandou carregar e as que o jogo vai mostrar nos próximos segundos, que em 1996 às vezes só carregavam na hora.
+  // Load scenes requested by the script and those about to appear in the next few seconds. The original
+  // sometimes loaded them only on entry.
   const { atual, preparar } = jogo.cenas(), entrou = atual !== cenaNaTela
   if (entrou) previsao.olhar(jogo, ADIANTE_SALA)
   const vem = new Set([...preparar, ...previsao.cenas()])
@@ -188,12 +198,13 @@ async function garantirCenas() {
     if (!naAbertura()) depoisDaAbertura = null
     pacote.soltar(new Set([atual, ...vem, depoisDaAbertura]))
   }
-  // Os sons gerais do primeiro segundo contam como parte da sala: sem isso, quem abre o jogo em rede lenta perde o começo da música.
+  // Include shared sounds from the first second in the room load so slow connections do not
+  // miss the start of the music.
   const logo = entrou ? previsao.sons(24).filter(([cena, arquivo]) => cena === null && !pacote.somPronto(cena, arquivo)) : []
-  if (!pacote.pronta(atual) || logo.length) { // a sala da tela primeiro, sem dividir a rede com as outras
+  if (!pacote.pronta(atual) || logo.length) { // give the visible room exclusive use of the connection first
     carregando = true
     som.parar()
-    try { await Promise.all([pacote.preparar(atual), ...logo.map(s => pacote.som(...s).catch(e => console.warn(e)))]) } catch (erro) { if (!erro.largada) falhar(erro); return false } // largada: já se foi para outra sala, e quem a pediu cuida do resto
+    try { await Promise.all([pacote.preparar(atual), ...logo.map(s => pacote.som(...s).catch(e => console.warn(e)))]) } catch (erro) { if (!erro.largada) falhar(erro); return false } // abandoned after moving to another room. Its own load request handles the rest.
     carregando = false
     if (!pausado) som.seguir()
   }
@@ -205,7 +216,8 @@ async function garantirCenas() {
   }
   return true
 }
-// Uma vez por segundo, o que não faz falta sai da memória: imagens e sons gerais fora do que se prevê, e as folhas de 1996 com o botão da arte longe.
+// Once a second release images and shared sounds outside the forecast and unused original sheets when the
+// pointer is far from the art button.
 let arrumado = 0, pertoDaArte = 0
 const folhear = () => { pertoDaArte = performance.now(); if (jogo && pacote.arte !== '1996') pacote.folhear(cenasDaTela()) }
 function arrumar() {
@@ -223,7 +235,7 @@ async function passo() {
   if (!jogo || ocupado || pausado || carregando || esperando || caixa.open || capitulos.aberta() || !som.andando()) { if (jogo && sujo && !carregando) { sujo = false; desenhar() } return }
   ocupado = true
   try {
-    // Engasgo de mais de meio segundo: o jogo não corre para alcançar, o relógio é que volta.
+    // After a stall over half a second, move the clock back to avoid fast-forwarding the game.
     if (som.agoraMs() - jogo.tempoMs() > 500) som.acertar(jogo.tempoMs())
     while (jogo.tempoMs() + QUADRO_MS <= som.agoraMs()) {
       if (clique && jogo.estado().quadros >= clique[0]) clicarSozinho()
@@ -232,7 +244,7 @@ async function passo() {
       if (!pacote.pronta(jogo.cenas().atual) && !(await garantirCenas())) return
       if (jogo.pedido()) { desenhar(); som.atualizar(jogo.vozes()); await atender(jogo.pedido()); break }
     }
-    if (!jogo) return // o fim do jogo já voltou à capa
+    if (!jogo) return // the ending already returned to the title screen
     tocarGuardado()
     if (sujo) { sujo = false; som.atualizar(jogo.vozes()); desenhar(); garantirCenas(); arrumar() }
     if (performance.now() - ultimoSalvo > 20000) guardarSemPressa()
@@ -243,12 +255,13 @@ function falhar(erro) {
   pausado = true
   som?.parar()
   abrir(`<h2>${textos.t.travou}</h2><p>${escapar(erro.message)}</p>`, [[textos.t.voltarAoAuto, 'auto'], [textos.t.recomecar, 'novo']])
-    .then(r => r === 'auto' && ler(vagaDaqui()) ? restaurar(vagaDaqui()) : (jogo = null, comecar())) // o estado travado não vira save
+    .then(r => r === 'auto' && ler(vagaDaqui()) ? restaurar(vagaDaqui()) : (jogo = null, comecar())) // never save a stuck state
 }
 
-// ---------- abertura ----------
+// ---------- intro ----------
 const naAbertura = (cena = jogo.cenas().atual) => /^(Intro|Titles)/.test(cena)
-// Usa o Esc do original («sair da abertura no fim desta cena»), responde sim e corre até a primeira cena de jogo.
+// Use the original Esc action to leave the intro at the end of this scene. Confirm and advance to
+// the first playable scene.
 async function pularAbertura() {
   if (!naAbertura() || ocupado || carregando) return
   jogo.tecla(27)
@@ -259,7 +272,7 @@ async function pularAbertura() {
 }
 $('pular').addEventListener('click', e => { e.target.blur(); if (pausado) pausar(false); pularAbertura().catch(falhar) })
 
-// ---------- entrada ----------
+// ---------- input ----------
 const lugar = e => {
   const r = palco.getBoundingClientRect(), x = Math.floor((e.clientX - r.left) / r.width * 640), y = Math.floor((e.clientY - r.top) / r.height * 480)
   return x >= 0 && y >= 0 && x < 640 && y < 480 ? { x, y } : null
@@ -269,9 +282,10 @@ function clicar(p, botao) {
   try { sujo = true; clique = null; return !!jogo.ponteiro({ ...p, botao }).rotina } catch (erro) { falhar(erro) }
 }
 
-// Dedo: o clique sai ao encostar, e não ao levantar, salvo onde segurar abre o inventário. O dedo é mais largo
-// que o contorno do desenho, então vale o alvo mais perto. E como no toque não há cursor que suma para dizer
-// «agora não», um anel mostra se valeu, e o toque dado no fim de uma animação espera um instante por ela.
+// Fire on touch down except where a long press opens inventory. Choose the nearest target to allow for
+// fingers wider than the outline.
+// Touch has no cursor to hide when input is blocked. Show acceptance with a ring and briefly buffer taps near
+// the end of an animation.
 const LARGURA_DO_DEDO = 15, PACIENCIA = 600
 let dedo = null, guardado = null
 const nadaAqui = p => jogo.mover(p) === 0
@@ -319,7 +333,8 @@ addEventListener('pointerup', () => { if (dedo) { clearTimeout(dedo.espera); con
 addEventListener('pointercancel', () => { clearTimeout(dedo?.espera); dedo = null })
 let sumir
 const mostrarComandos = (sim, ms) => { if (sim && !corpo.classList.contains('comando')) folhear(); corpo.classList.toggle('comando', sim); clearTimeout(sumir); sumir = setTimeout(() => corpo.classList.remove('comando'), ms) }
-// Um toque limpo não gera movimento: no celular, tocar fora do palco é que chama os comandos, e tocar de novo os guarda.
+// A stationary tap generates no movement. On phones, tap outside the stage to show controls
+// and tap again to hide them.
 addEventListener('pointerdown', e => {
   if (!jogo || e.pointerType === 'mouse' || caixa.open) return
   if ($('barra').contains(e.target)) mostrarComandos(true, 5000)
@@ -328,7 +343,7 @@ addEventListener('pointerdown', e => {
 addEventListener('pointermove', e => {
   if (e.pointerType !== 'mouse') { if ($('barra').contains(e.target)) mostrarComandos(true, 5000); return }
   ponto = lugar(e); if (jogo) sujo = true
-  // Os comandos aparecem só quando o mouse sai do palco ou chega ao canto deles.
+  // Show controls only when the mouse leaves the stage or reaches their corner.
   const perto = !lugar(e) || (e.clientX > innerWidth - 130 && e.clientY < 260 && e.clientY < innerHeight * .5 && $('barra').matches(':hover'))
   mostrarComandos(perto || e.clientY < 6, 2500)
 })
@@ -342,7 +357,7 @@ addEventListener('keydown', e => {
   try { jogo.tecla(codigo); sujo = true } catch (erro) { falhar(erro) }
 })
 
-// ---------- pausa, salvar, caixas ----------
+// ---------- pause, saves and dialogs ----------
 function pausar(sim) {
   pausado = sim
   corpo.classList.toggle('pausado', sim)
@@ -379,13 +394,16 @@ function guardar(vaga) {
   if (vaga === 'auto') vaga = vagaDaqui()
   try { saves.guardar(vaga, { ...retrato(), mini: miniatura().toDataURL('image/jpeg', .7) }); return true } catch (erro) { console.warn('save', erro); return false }
 }
-/** O automático, com o jogo andando: buscar a miniatura na placa pararia a tela, então ela vem por trás e o save se grava quando chega. */
+/**
+ * Read autosave thumbnails from the GPU asynchronously to avoid freezing playback. Write the save
+ * when the thumbnail arrives.
+ */
 function guardarSemPressa() {
   ultimoSalvo = performance.now()
   const vez = ++vezDoSalvo, vaga = vagaDaqui(), s = retrato()
   miniatura().toBlob(b => {
     const leitor = new FileReader()
-    leitor.onload = () => { if (vez === vezDoSalvo && jogo && vaga === vagaDaqui()) try { saves.guardar(vaga, { ...s, mini: leitor.result }) } catch (erro) { console.warn('save', erro) } } // outro save, mais novo, passou na frente
+    leitor.onload = () => { if (vez === vezDoSalvo && jogo && vaga === vagaDaqui()) try { saves.guardar(vaga, { ...s, mini: leitor.result }) } catch (erro) { console.warn('save', erro) } } // superseded by a newer save
     if (b) leitor.readAsDataURL(b)
   }, 'image/jpeg', .7)
 }
@@ -425,7 +443,8 @@ async function trazer(s) {
   const inteiro = await saves.trazer(s)
   if (inteiro) await restaurar(inteiro); else avisar(textos.t.naoTrouxe)
 }
-// As poucas falas do programa que a edição brasileira deixou em inglês, e sem a interrogação nas duas.
+// Handle prompts left in English in the Brazilian edition and variants without a
+// question mark in both languages.
 const EM_PORTUGUES = {
   'Exit Intro at the end of this scene': 'Sair da abertura no fim desta cena?',
   'Are you sure you want to exit Creature Crunch': 'Quer mesmo sair do Creature Crunch?',
@@ -439,7 +458,7 @@ async function atender(p) {
     const r = await abrir(`<h2>Creature Crunch</h2><p>${escapar(textos.lingua === 'pt' ? EM_PORTUGUES[p.texto] ?? p.texto : p.botoes === 'ok' || /[?.!]$/.test(p.texto) ? p.texto : `${p.texto}?`)}</p>`, p.botoes === 'ok' ? [['OK', 'ok']] : [[textos.t.nao, 'nao', 'fraco'], [textos.t.sim, 'sim']])
     jogo.responder(r || (p.botoes === 'ok' ? 'ok' : 'nao'))
   } else {
-    if (/^(Final|Credits)/.test(jogo.cenas().atual)) saves.apagar(vagaDaqui()) // acabou: não há de onde continuar
+    if (/^(Final|Credits)/.test(jogo.cenas().atual)) saves.apagar(vagaDaqui()) // game over. Nothing left to resume.
     corpo.classList.remove('jogando', 'abertura'); $('barra').hidden = true; jogo = null; som.acertar(0); sairDoPasseio(); atualizarCapa(); return
   }
   if (!pausado) som.seguir()
@@ -458,10 +477,10 @@ const volume = $('volume')
 volume.value = localStorage.getItem('creature-crunch:volume') ?? 1
 volume.addEventListener('input', () => { som?.volumeGeral(+volume.value); localStorage.setItem('creature-crunch:volume', volume.value) })
 
-// ---------- idioma ----------
-// Português é o jogo dele; English são as vozes da edição americana, e a tela vai junto. Qual vem primeiro: textos.js. A escolha é deste aparelho, não do save:
-// qualquer save abre nas duas, porque as duas têm as mesmas cenas, variáveis e clipes na mesma ordem.
-let troca = null // a troca em curso: quem abre um jogo espera por ela
+// ---------- language ----------
+// Switch both UI and voices between the Brazilian and US editions. See textos.js for initial selection. Store
+// the choice per device. Both languages share scenes, variables and clip order, so either can load any save.
+let troca = null // wait for the current language switch before opening a game
 function trocarVoz(qual) {
   if (pacote && !troca && qual !== pacote.lingua) troca = trocarJa(qual).finally(() => { troca = null })
 }
@@ -473,7 +492,7 @@ async function trocarJa(qual) {
   try {
     await pacote.falar(qual)
     textos.lembrar(qual)
-    if (jogo) { // segue do mesmo quadro, com as falas da outra
+    if (jogo) { // resume on the same frame with the new voice track
       const estado = jogo.salvar()
       jogo = abrirJogo(); jogo.restaurar(estado)
       som.acertar(jogo.tempoMs())
@@ -487,14 +506,18 @@ async function trocarJa(qual) {
 }
 for (const b of document.querySelectorAll('[data-voz]')) b.addEventListener('click', () => { b.blur(); trocarVoz(b.dataset.voz) })
 
-// ---------- arte ----------
-// A de 1996 ou a redesenhada, no tamanho que a tela pede. A escolha é deste aparelho; o jogo nem para enquanto a outra chega.
+// ---------- art ----------
+// Remember original or redrawn art per device and choose the resolution for this screen. Keep playing while
+// the other version loads.
 const ARTE = 'creature-crunch:arte'
 const marcarArte = nova => { for (const b of document.querySelectorAll('[data-arte]')) b.setAttribute('aria-pressed', (b.dataset.arte === 'nova') === nova) }
 const arteNova = () => opcoes.get('arte') in TAMANHOS ? opcoes.get('arte') : tamanhoDaTela()
 const cenasDaTela = () => { const q = jogo.quadro(); return new Set([q.fundo, ...q.camadas.map(([cena]) => cena)].filter(Boolean)) }
-let trocandoArte = null, pedida = null // a arte que a pessoa pediu por último, mesmo que ainda esteja a caminho
-/** A tela só vira quando o quadro inteiro da outra arte está aberto: com ela à mão, é no mesmo instante, sem tela preta. */
+let trocandoArte = null, pedida = null // most recent art request, even if still loading
+/**
+ * Switch only once the full replacement frame is decoded. With cached art this is immediate
+ * and avoids a black screen.
+ */
 async function trocarArte(qual) {
   const alvo = qual === '1996' ? qual : arteNova(), vez = trocandoArte = {}
   pedida = qual; marcarArte(qual !== '1996')
@@ -509,7 +532,7 @@ async function trocarArte(qual) {
         await new Promise(ok => setTimeout(ok, 4))
       }
     }
-    if (vez !== trocandoArte) return // trocaram de novo no meio
+    if (vez !== trocandoArte) return // selection changed again during the switch
     pacote.trocarArte(alvo)
     medir()
     if (jogo && !carregando) { sujo = false; desenhar() }
@@ -521,8 +544,8 @@ for (const b of document.querySelectorAll('[data-arte]')) b.addEventListener('cl
   trocarArte(b.dataset.arte).catch(erro => { console.warn(erro); avisar(textos.t.naoTrocouArte) }).finally(() => clearTimeout(demora))
 })
 
-// ---------- capítulos ----------
-// Passear não mexe no jogo da pessoa: ele é guardado ao entrar, e daí em diante o automático grava numa vaga à parte.
+// ---------- chapters ----------
+// Preserve the player's game on entering a tour. Autosave the tour to a separate slot.
 const vagaDaqui = () => capitulos.passeio() ? 'passeio' : 'auto'
 const sairDoPasseio = () => { clique = null; if (capitulos.passeio()) { capitulos.sair(); medir() } }
 let fechou = null, mornas = []
@@ -540,7 +563,7 @@ const capitulos = criarCapitulos({
     await entrar()
     for (const ate = performance.now() + 4000; pacote.arte !== '1996' && montar(jogo.quadro()).chave !== naTela && performance.now() < ate;) await new Promise(requestAnimationFrame)
   },
-  /** Vai buscando a sala; as três últimas ficam à mão, com as do jogo que estiver aberto. */
+  /** Prefetch the room. Keep the last three handy alongside the active game's rooms. */
   aquecer(cena) {
     mornas = [cena, ...mornas.filter(c => c !== cena)].slice(0, 3)
     if (!pacote || pacote.pronta(cena)) return
@@ -563,7 +586,7 @@ const nomear = () => { capitulos.renomear(); if (deFora) $('trazer').textContent
 $('ver-capitulos').addEventListener('click', e => { if (e.detail) e.target.blur(); telaCapitulos() })
 capitulos.onde.addEventListener('click', () => document.querySelector('[data-acao=capitulos]').click())
 
-// ---------- começo ----------
+// ---------- startup ----------
 const novo = () => criarJogo({ roteiro: pacote.roteiro, midia: pacote.midia, cobre: pacote.cobre, semente: +(opcoes.get('semente') ?? Date.now() % 2147483647) })
 function abrirJogo() { previsao = criarPrevisao(novo); return previsao.vigiar(novo()) }
 async function entrar() {
@@ -587,8 +610,8 @@ function atualizarCapa() {
   $('ver-capitulos').hidden = false; nomear()
   mostrarDeFora()
 }
-// Jogou por último em outro aparelho: a capa oferece seguir de lá.
-// Compara com a hora em que o jogo daqui foi aberto: uma aba esquecida grava sozinha e pareceria mais nova.
+// Offer to resume on the title screen if another device was used more recently.
+// Compare against when this game opened. An idle tab could otherwise appear newer after autosaving.
 const maisNovoFora = async depois => (await saves.dosOutros()).find(s => s.vaga === 'auto' && s.quando > depois) ?? null
 let deFora = null
 async function mostrarDeFora() {
@@ -599,12 +622,12 @@ async function mostrarDeFora() {
   nomear()
   if (!jogo) buscarCena(deFora.cena)
 }
-/** Os sons gerais do primeiro segundo de um jogo (null: um novo), para o botão não esperar por eles. */
+/** Preload shared sounds for the game's first second so the button responds immediately. Null starts a new game. */
 function primeirosSons(estado) {
   try {
     const j = novo(), p = criarPrevisao(novo); estado ? j.restaurar(estado) : j.iniciar(); p.olhar(j, 24)
     for (const [cena, arquivo] of p.sons(24)) if (cena === null) pacote.som(null, arquivo).catch(e => console.warn(e))
-  } catch (erro) { console.warn(erro) } // save velho: quem avisa é o botão
+  } catch (erro) { console.warn(erro) } // let the button report an outdated save
 }
 const ligarSom = () => { som ??= criarSom(pacote); som.volumeGeral(+volume.value); return Promise.all([som.seguir(), troca]) }
 $('comecar').addEventListener('click', async () => { await ligarSom(); comecar().catch(falhar) })
@@ -612,22 +635,22 @@ $('continuar').addEventListener('click', async () => { await ligarSom(); restaur
 $('trazer').addEventListener('click', async () => { const s = deFora; await ligarSom(); trazer(s).catch(falhar) })
 addEventListener('resize', () => {
   medir()
-  clearTimeout(medir.t); medir.t = setTimeout(() => pacote && pedida && pedida !== '1996' && trocarArte('nova'), 400) // a janela mudou: talvez seja outro tamanho
+  clearTimeout(medir.t); medir.t = setTimeout(() => pacote && pedida && pedida !== '1996' && trocarArte('nova'), 400) // window resized. Reconsider art resolution.
 })
 
 try {
   pacote = await abrirPacote(); pacote.oQueVem = oQueVem; pacote.redesenho?.naPlaca(pincel.guardar)
   await Promise.all(pacote.cursores.map(async c => { c.imagem = new Image(); c.imagem.src = c.png; await c.imagem.decode() }))
   if (textos.lingua !== 'pt') await pacote.falar(textos.lingua).catch(e => console.warn(e))
-  if (pacote.lingua !== textos.lingua) textos.vestir(pacote.lingua) // as vozes não vieram: a tela acompanha o que se vai ouvir
+  if (pacote.lingua !== textos.lingua) textos.vestir(pacote.lingua) // voice track unavailable. Match the UI to the voices that will play.
   if (pacote.redesenho) {
     const qual = opcoes.get('arte') ?? localStorage.getItem(ARTE) ?? 'nova'
     marcarArte(qual !== '1996'); await trocarArte(qual)
   } else for (const e of document.querySelectorAll('.arte')) e.hidden = true
-  // Enquanto ele olha a capa: primeiro a sala em que parou, depois o começo, com os primeiros sons.
+  // While the title screen is visible, preload the last room, then the opening and its first sounds.
   if (ler('auto')?.cena in pacote.midia.cenas) buscarCena(ler('auto').cena)
   atualizarCapa()
-  if (location.hash.length > 1) telaCapitulos(location.hash.slice(1)) // o endereço pode levar a um capítulo ou momento: /#lavanderia, /#lavanderia-rex
+  if (location.hash.length > 1) telaCapitulos(location.hash.slice(1)) // URLs can target a chapter or moment, e.g. /#lavanderia or /#lavanderia-rex
   pincel.preparar()
   buscarCena(pacote.roteiro.inicial)
   for (const estado of [null, ler('auto')?.estado]) if (estado !== undefined) primeirosSons(estado)
@@ -638,5 +661,5 @@ try {
   avisar(erro.message)
 }
 
-// O iPhone não deixa página virar tela cheia; lá o caminho é «Adicionar à Tela de Início».
+// On iPhone use Add to Home Screen for full-screen play.
 if (!document.documentElement.requestFullscreen) document.querySelector('[data-acao=tela]').hidden = true

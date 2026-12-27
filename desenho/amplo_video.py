@@ -1,5 +1,7 @@
-"""Animação de 1996 e a nova lado a lado, 24 quadros/s, e o tremor medido. Uso: amplo_video.py PACOTE CENA ARQUIVO SECAO SAIDA.mp4 [FUNDO_G.webp] [voltas]
-Tremor: pontos que em 1996 não mudam de um quadro para o outro (nem os vizinhos) e mudam no novo mais que 10%."""
+"""Compare original and new animation side by side at 24 fps and measure jitter.
+  amplo_video.py PACKAGE SCENE FILE SECTION OUTPUT.mp4 [BACKGROUND.webp] [loops]
+Count points whose original neighborhoods stay unchanged between frames while the new pixel
+changes by more than 10%."""
 import sys, subprocess
 import numpy as np
 from PIL import Image
@@ -10,7 +12,8 @@ from amplo_contato import abre
 E = 4.5
 def expande(fx): return [d for d, n in fx for _ in range(n)]
 def quadros(c, arq, s, um, caixa, chapa=None):
-    """Um par (1996, novo) por quadro, premultiplicado sobre a cor/fundo dados, recortado na caixa do palco."""
+    """Yield an original and new pair per frame, premultiplied over the given color or background
+    and cropped to stage bounds."""
     sec = MIDIA['cenas'][c]['videos'][arq][s]; F = [expande(f) for f in sec['faixas']]; x0, y0, x1, y1 = caixa; W, H = int((x1 - x0) * E), int((y1 - y0) * E); ant = None
     for q in range(sec['quadros']):
         ids = [f[min(q, len(f) - 1)] for f in F][::-1]

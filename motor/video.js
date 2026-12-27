@@ -1,14 +1,14 @@
-// Vídeos em cena: relógio de cada um, camadas, desenho e área de clique.
-// Uma fila é uma sequência de vídeos no mesmo canal (PlayVideoNext); só o primeiro que resta anda.
+// Track each scene video's clock, layers, drawing and hit area.
+// PlayVideoNext queues videos on one channel. Only the first remaining video advances.
 
 const secaoDe = (j, v) => j.midia.cenas[v.cena]?.videos[v.arquivo]?.[v.secao] ?? { quadros: 1, bandeiras: [], faixas: [] }
 const bandeira = (j, v) => secaoDe(j, v.video).bandeiras.find(([q]) => q === v.quadro)?.[1] ?? 0
 export const mesmo = (a, b) => a.cena === b.cena && a.ator === b.ator && a.secao === b.secao
 
-/** De trás para a frente: camada, e no empate o lugar mais antigo. */
+/** Sort back to front by layer, breaking ties by earlier slot. */
 export const emOrdem = m => [...m.videos].sort((a, b) => a.camada - b.camada || a.lugar - b.lugar)
 
-// ---------- camadas ----------
+// ---------- layers ----------
 
 function moverCamada(m, video, para, naFrente, voltando = false) {
   const de = video.camada
@@ -21,14 +21,14 @@ function moverCamada(m, video, para, naFrente, voltando = false) {
   video.camada = para
 }
 
-/** «Na frente de» ou «atrás de» outro ator: só muda se a relação estiver invertida. */
+/** Move in front of or behind another actor only if the current order is reversed. */
 function encostar(m, video, contaEle) {
   if (!video.junto) return
   const outro = emOrdem(m).find(v => (contaEle || v !== video) && v.video.ator === video.junto)
   if (outro) moverCamada(m, video, outro.camada, video.naFrente)
 }
 
-/** Ao acabar sozinho, o vídeo desfaz a relação e volta à camada escrita para o ator. */
+/** When playback ends naturally, undo the relative placement and restore the actor's scripted layer. */
 function desencostar(j, m, video) {
   if (!video.junto) return
   const z = j.roteiro.ator(video.video.cena, video.video.ator).z
@@ -36,9 +36,9 @@ function desencostar(j, m, video) {
   if (outro) moverCamada(m, video, outro.camada, !video.naFrente, true)
 }
 
-// ---------- vida ----------
+// ---------- playback ----------
 
-/** O menor lugar vago. O vídeo que ainda espera já tem o seu, dado na hora do comando. */
+/** Find the lowest free slot. Even a waiting video reserves one when the command runs. */
 export function lugarLivre(m) {
   const tomados = new Set([...m.videos, ...Object.values(m.reservas), ...m.esperas].map(v => v.lugar))
   let lugar = 0
@@ -46,7 +46,7 @@ export function lugarLivre(m) {
   return lugar
 }
 
-/** Camada e lugar do canal em que uma ordem de tocar está. */
+/** Find the channel layer and slot for a play order. */
 export const vagaDe = (j, m, ordem) => m.videos.find(v => v.fila === ordem.fila) ?? m.reservas[ordem.fila]
   ?? { camada: j.roteiro.ator(ordem.video.cena, ordem.video.ator).z, lugar: (ordem.canal === ordem.fila ? ordem : m.esperas.find(o => o.canal === ordem.fila))?.lugar ?? Infinity }
 
@@ -68,7 +68,7 @@ export function comecar(j, m, ordem) {
 
 export const aviso = (v, tipo) => ({ canal: v.canal, fila: v.fila, tipo, video: v.video, origem: v.origem })
 
-/** Anda um quadro em todos. Devolve os que acabaram; pausa quem entrou num quadro marcado. */
+/** Advance all videos one frame. Return finished ones and pause those reaching a marked frame. */
 export function avancar(j, m, temSeguinte) {
   const andou = new Set(), acabou = []
   for (const v of m.videos) {
@@ -94,33 +94,35 @@ export function avancar(j, m, temSeguinte) {
   return acabou
 }
 
-/** O laço termina na volta em curso. */
+/** Stop looping after the current cycle. */
 export const fecharLaco = v => { v.limite = v.ciclos + 1 }
 
-// ---------- desenho e clique ----------
+// ---------- drawing and hit testing ----------
 
 function desenhoNoQuadro(faixa, quadro) {
   for (const [desenho, duracao] of faixa) if ((quadro -= duracao) < 0) return desenho
   return -1
 }
 
-/** [[cena, desenho], …] de trás para a frente. */
+/** Return [scene, drawing] pairs from back to front. */
 export const camadas = (j, m) => aVista(j, m).flatMap(({ v, desenhos }) => desenhos.map(d => [v.video.cena, d]).reverse())
 
 /**
- * O que cada vídeo mostra neste quadro, de trás para a frente: [{ v, desenhos }], desenhos da frente para trás.
+ * Return visible videos back to front as [{ v, desenhos }], with each video's drawings
+ * (desenhos) front to back.
  *
- * O roteiro de 1996 começa a animação nova e só solta a pose parada (RestartVideo); como o vídeo solto acaba no
- * quadro seguinte, os dois ficam na tela juntos. Às vezes o antigo ainda termina a volta, um segundo. No traço de
- * 1996 os dois quase sempre coincidiam ponto a ponto; no redesenhado o contorno sai em dobro. E há o contrário: a pose
- * sai com StopVideo e o vídeo solto só mostra o personagem no quadro seguinte, então por um quadro não há ninguém.
- * Isto só escolhe o que se pinta: relógio, camadas, clique e estado não sabem. `j.emDobro` desliga, para o teste ver
- * o problema.
+ * The 1996 script starts a new animation and resumes the still pose with RestartVideo. The old video ends on
+ * the next frame or after finishing a cycle, sometimes a full second later. Both poses remain visible. They
+ * usually aligned pixel for pixel in 1996, but redraws show double outlines.
+ * Conversely, StopVideo may remove the pose a frame before the resumed video shows the
+ * character, leaving a blank frame.
+ * Adjust drawing only. Timing, layers, hit testing and state stay unchanged. Tests set j.emDobro to
+ * expose the original overlap.
  */
 export function aVista(j, m) {
   const pilha = emOrdem(m).map(v => { const secao = secaoDe(j, v.video); return { v, secao, desenhos: semSobra(v.video, desenhosDe(secao, v.quadro)) } })
   if (j.emDobro) return pilha
-  // Na ordem em que começaram: `velho` veio antes de `novo`.
+  // Process in start order. `velho` (old) started before `novo` (new).
   for (const p of pilha) if (!p.v.limite && p.desenhos.length && pilha.some(o => o.v.fila > p.v.fila && o.desenhos.length && o.v.video.ator === p.v.video.ator && o.v.video.cena === p.v.video.cena) && perdido(j, p.v)) p.desenhos = []
   const comFigura = m.videos.map(v => pilha.find(p => p.v === v)).filter(p => p.desenhos.length)
   comFigura.forEach((velho, a) => {
@@ -138,7 +140,7 @@ export function aVista(j, m) {
   return pilha
 }
 
-/** Quem saiu agora não foi substituído, e um vídeo que acabou de ser solto traz alguém para o lugar no próximo quadro: esse quadro se pinta já. */
+/** If a departing character leaves a gap and a resumed video fills it next frame, draw that frame now. */
 function taparBuraco(j, pilha, saiu, figura) {
   const daCena = pilha.filter(p => p.v.video.cena === saiu.video.cena)
   if (daCena.some(p => p.desenhos.some(d => figura.includes(d)))) return
@@ -151,7 +153,7 @@ function taparBuraco(j, pilha, saiu, figura) {
   }
 }
 
-/** Quem saiu e quem entrou neste quadro. Não é estado do jogo e não se salva: só `aVista` lê. */
+/** Record this frame's exits and entries only for `aVista` (visible videos). Keep them out of saved state. */
 const trocaDeAgora = j => j.troca?.quadro === j.e.quadros ? j.troca : (j.troca = { quadro: j.e.quadros, sairam: [], entraram: new Set() })
 export function saiu(j, v) {
   const desenhos = desenhosDe(secaoDe(j, v.video), v.quadro)
@@ -159,17 +161,19 @@ export function saiu(j, v) {
 }
 
 /**
- * Laço que o roteiro perdeu. Quem joga clica no meio de uma entrada; a ordem de encerrar o laço roda antes de ele começar e não
- * acha nada, e a variável do canal passa a guardar o seguinte. Era o Brian do vaso, na tela junto do Brian da porta até sair da
- * sala. Só se esconde enquanto o mesmo ator está na tela em vídeo mais novo: às vezes o perdido é o único que resta. Conta só se
- * toda ordem que faz esse laço guarda o canal em variável que dura, e nenhuma o tem mais. Enfeite tocado sem guardar o canal não entra.
+ * A click during an entrance can end a loop before it starts, missing the target. The channel variable then
+ * points to the next video. This left two Brians on screen, one at the vase and one at the
+ * door, until the player left.
+ * Hide an abandoned loop only while a newer video shows the same actor. It may later be the only one left.
+ * Require every command starting the loop to store the channel in a persistent variable and none to still hold
+ * it. Ignore decorative loops with unsaved channels.
  */
 function perdido(j, v) {
   if (!lacosGuardados(j.roteiro).has(chaveDe(v.video))) return false
   const { aventura, cenas } = j.e.variaveis, daCena = cenas[v.video.cena]
   return ![aventura, daCena?.cena, ...Object.values(daCena?.atores ?? {})].some(t => t && Object.values(t).some(x => x?.canal === v.fila && x.meio === 'video'))
 }
-const lacos = new WeakMap() // roteiro → vídeos em laço cujo canal toda ordem guarda
+const lacos = new WeakMap() // script → looping videos whose channels every play command stores
 function lacosGuardados(roteiro) {
   if (!lacos.has(roteiro)) {
     const sim = new Set(), nao = new Set(), { aventura, cenas } = roteiro.dados
@@ -182,9 +186,11 @@ function lacosGuardados(roteiro) {
 }
 const chaveDe = v => `${v.cena}/${v.arquivo}/${v.secao}`
 
-// Erro de montagem gravado no disco de 1996: a peça fica parada na tela depois que o rosto dela saiu dali. [cena/arquivo/seção]: { peça: rosto }.
-// Furnace, clique no Wesley com a caixa aberta: o nariz (72) é do rosto parado (35), e o rosto do susto já traz o seu; por um segundo eram dois.
-// É a única das 57 animações com peça miúda parada por cima de rosto que muda.
+// Some original frames leave a sprite behind after its face moves. Map
+// [scene/file/section] to { sprite: face }.
+// In Furnace, click Wesley with the box open. Nose 72 belongs to still face 35. The startled face has its
+// own, so both appeared for one second.
+// This is the only case among 57 animations with a small stationary sprite over a changing face.
 const SOBRA = { 'Furnace/WESLEY/11': { 72: 35 } }
 function semSobra(video, desenhos) {
   const s = SOBRA[chaveDe(video)]
@@ -192,17 +198,17 @@ function semSobra(video, desenhos) {
 }
 const desenhosDe = (secao, quadro) => secao.faixas.map(f => desenhoNoQuadro(f, quadro)).filter(d => d >= 0)
 
-/** Na última volta, andando, sem marca de pausa pela frente: acaba sozinho. */
+/** Playing the final cycle with no pause marker ahead, so it will finish on its own. */
 const saindo = ({ v, secao }) => !v.pausado && !!v.limite && v.ciclos + 1 >= v.limite && !secao.bandeiras.some(([q, b]) => b && q > v.quadro)
 
-/** Falta no máximo um quadro além deste, sem figura nova. */
+/** At most one more frame remains with no new drawing. */
 function parado({ v, secao, desenhos }) {
   const resta = secao.quadros - 1 - v.quadro
   return resta <= 0 || (resta === 1 && desenhosDe(secao, v.quadro + 1).every(d => desenhos.includes(d)))
 }
 
-/** Os dois vídeos têm no disco algum desenho em comum: mostram a mesma coisa no mesmo lugar. */
-const comuns = new WeakMap() // seção → pergunta que lembra as respostas
+/** A shared disc drawing means both videos show the same thing in the same place. */
+const comuns = new WeakMap() // section → cached query function
 function comunsDe(secao) {
   if (!comuns.has(secao)) {
     const dela = new Set(secao.faixas.flat().map(([d]) => d)), sabe = new Map()
@@ -214,21 +220,24 @@ function comunsDe(secao) {
   return comuns.get(secao)
 }
 
-/** Quando o novo começou, a figura do velho cabia na dele? */
+/** Did the old figure fit inside the new one when the new video started? */
 function cabiaNoComeco(j, velho, novo) {
   const { quadros } = velho.secao, faz = novo.v.quadro + novo.v.ciclos * novo.secao.quadros, antes = ((velho.v.quadro - faz) % quadros + quadros) % quadros
   return cobrem(j, novo.v, desenhosDe(novo.secao, 0), desenhosDe(velho.secao, antes))
 }
 
-/** O desenho `d` do vídeo novo é uma pose do que o velho já mostra, na mesma faixa e no mesmo lugar? */
+/** Is drawing d from the new video a pose of the old figure on the same track at the same location? */
 const dublado = (j, velho, novo, d) => velho.secao.faixas.some(f => {
   if (!f.some(([x]) => x === d)) return false
   const agora = desenhoNoQuadro(f, velho.v.quadro)
   return velho.desenhos.includes(agora) && (agora === d || cobrem(j, novo, [agora], [d], .5))
 })
 
-/** `cima` tapa ao menos `parte` dos pontos de `baixo`? Olha um ponto em cada nove; a resposta não muda, então fica guardada. */
-const tapados = new WeakMap() // cena da mídia → Map(chave → parte tapada)
+/**
+ * Does cima (top) cover at least fraction parte of baixo (bottom)? Sample one pixel in
+ * nine and cache the result.
+ */
+const tapados = new WeakMap() // media scene → map from lookup key to covered fraction
 function cobrem(j, v, cima, baixo, parte = .9) {
   const { cena } = v.video, midia = j.midia.cenas[cena], chave = `${cima}|${baixo}`
   let sabe = tapados.get(midia)
@@ -245,7 +254,7 @@ function cobrem(j, v, cima, baixo, parte = .9) {
         if (cima.some(c => j.cobre(cena, c, a, b))) tapa++
       }
     }
-    if (!pontos) return false // fora da tela, ou a máscara da cena ainda não chegou
+    if (!pontos) return false // offscreen or still waiting for the scene mask
     sabe.set(chave, tapa / pontos)
   }
   return sabe.get(chave) >= parte
@@ -253,7 +262,10 @@ function cobrem(j, v, cima, baixo, parte = .9) {
 
 const dentro = ([l, t, r, b], x, y) => x >= l && x <= r && y >= t && y <= b
 
-/** O ator da cena que está sob o ponto, ou null. Vídeo no ar vale pelo desenho ou pela área marcada; sem vídeo, o retângulo. */
+/**
+ * Return the actor at this point or null. Test a playing video's drawing or marked hit area,
+ * otherwise use the rectangle.
+ */
 export function atorEm(j, m, cena, x, y) {
   const camadaDe = {}
   for (const v of emOrdem(m)) camadaDe[v.video.ator] = v.camada

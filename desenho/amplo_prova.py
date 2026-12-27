@@ -1,4 +1,6 @@
-"""1996 | o que está no pacote | o código de agora, só dos desenhos pedidos, sem remontar a cena. Uso: amplo_prova.py FOLHAS AMPLIADAS PACOTE CENA SAIDA.png i[:x0,y0,x1,y1],… separados por espaço [FATOR=8]"""
+"""Compare 1996, packaged art and current code for selected drawings without rebuilding the scene. Separate
+drawing arguments with spaces.
+  amplo_prova.py SHEETS UPSCALED PACKAGE SCENE OUTPUT.png i[:x0,y0,x1,y1] … [ZOOM=8]"""
 import sys, os
 import numpy as np
 from PIL import Image, ImageDraw

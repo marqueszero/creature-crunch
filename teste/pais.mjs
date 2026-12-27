@@ -1,6 +1,7 @@
-// A língua de quem chega (web/textos.js): fora do Brasil, tela e vozes em inglês; no Brasil, em português; e a escolha da pessoa vale mais que o país.
-//   node teste/pais.mjs [FOTO.png]                 a regra, caso a caso, e a página de verdade com PAIS=US e PAIS=BR
-//   node teste/pais.mjs --endereco URL             só a página, num endereço no ar (confere com o que `/pais` disser)
+// Check language selection in web/textos.js. Use Portuguese text and voices in Brazil and English elsewhere.
+// An explicit choice overrides the country.
+//   node teste/pais.mjs [SCREENSHOT.png]     Test individual cases and the live page with PAIS=US and PAIS=BR.
+//   node teste/pais.mjs --endereco URL    Check just the deployed page against /pais.
 import { readFileSync } from 'node:fs'
 import { spawn } from 'node:child_process'
 import { join } from 'node:path'
@@ -12,7 +13,7 @@ const regra = ({ pais, porta = '', navegador = 'en-US', guardada = null, link = 
   c.self = c; vm.runInNewContext(fonte, c); return c.textos
 }
 const T = (({ t: en }) => ({ en, pt: regra({ pais: 'BR' }).t }))(regra({ pais: 'US' }))
-/** A página inteira na língua pedida: nenhum texto da outra, e as vozes dela. */
+/** Check all page text and voices for the requested language and reject stray text in the other language. */
 async function pagina(u, lingua, foto, trocaPara, link = '') {
   const n = await abrir(`${u}?depurar${link}&semente=3`, { largura: 1280, altura: 720 }), outra = lingua === 'pt' ? 'en' : 'pt'
   const alheios = async l => { const o = l === 'pt' ? 'en' : 'pt', so = Object.keys(T.pt).filter(k => typeof T.pt[k] === 'string' && T.pt[k] !== T.en[k]).map(k => T[o][k]), t = await n.js(`[...document.querySelectorAll('button:not([data-voz]),span,p,h2,h3,small')].filter(e => !e.children.length && !e.closest('dialog:not([open])')).map(e => e.textContent.trim())`); return t.filter(x => so.includes(x) && !Object.values(T[l]).includes(x)) }
@@ -26,7 +27,7 @@ async function pagina(u, lingua, foto, trocaPara, link = '') {
       await n.js(`document.querySelector('[data-acao=${acao}]').click()`); await n.ate('caixa.open'); exige(await n.js('caixa.querySelector("h2").textContent') === T[lingua][titulo], `caixa de ${acao}`); exige(!(await alheios(lingua)).length, `em ${acao}, da outra língua: ${await alheios(lingua)}`)
       await n.js('caixa.close()'); await dormir(150)
     }
-    if (trocaPara) { // a escolha à mão muda tudo e continua depois de recarregar, contra o país
+    if (trocaPara) { // manual selection overrides country for text and audio even after reload
       await n.js(`document.querySelector('#barra [data-voz=${outra}]').click()`); await n.ate(`pacote.lingua === '${outra}' && comecar.textContent !== ''`, 30000); await dormir(200)
       exige(!(await alheios(outra)).length, `depois de trocar, sobrou: ${await alheios(outra)}`)
       await n.cdp('Page.reload'); await dormir(800); await n.ate('!comecar.disabled', 30000); exige(await n.js('textos.lingua') === outra, 'a escolha da pessoa não ficou'); if (link) exige(await n.js('location.search') === '?depurar&semente=3', `sobrou no endereço: ${await n.js('location.search')}`)

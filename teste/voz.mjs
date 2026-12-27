@@ -1,6 +1,6 @@
-// O save abre nas duas línguas? Joga numa, salva depois de cada N ações, e de cada save segue na outra até os créditos.
+// Save every N actions in one language, then resume each save in the other and play to the credits.
 //   node teste/voz.mjs [--cada 10] [--parte 1/2]
-// Os quadros mudam com a duração das falas, então os cliques são achados de novo, como em caminho.mjs.
+// Dialogue lengths change frame timing, so rediscover clicks as in caminho.mjs.
 import { parseArgs } from 'node:util'
 import { criarJogo } from '../motor/jogo.js'
 import { abrirPacote, GABARITO, json, PASTA } from './pacote.mjs'
@@ -13,7 +13,7 @@ let feitos = 0, comSomNoAr = 0
 const falhas = []
 for (const [de, para] of [['pt', 'en'], ['en', 'pt']]) {
   const saves = []
-  // No meio das falas também: um save logo depois do clique, com o som ainda no ar.
+  // Also save immediately after a click while dialogue is still playing.
   seguir({ pacote: pacotes[de], acoes, depoisDe(i, jogo, passo) { if ((i + 1) % +op.cada === 0) saves.push({ i, passo, estado: JSON.stringify(jogo.salvar()), sons: jogo.vozes().length }) } })
   for (const [n, s] of saves.entries()) {
     if (n % partes !== parte - 1) continue

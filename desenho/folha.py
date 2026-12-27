@@ -1,11 +1,13 @@
-"""Folha de contato: original e novo lado a lado, com cena:desenho e o motivo. Uso: folha.py PASTA_DO_LOTE SAIDA.jpg CRITERIO N [DESDE]
-CRITERIO: buracos | sumiu | nasceu | muito | errados | acaso | grandes"""
+"""Contact sheet of original and new drawings labeled with scene:drawing and reason.
+  folha.py BATCH_DIR OUTPUT.jpg CRITERION N [START]
+Choose buracos (gaps), sumiu (lost detail), nasceu (new detail), muito (large differences), errados (wrong
+colors), acaso (random) or grandes (largest)."""
 import sys, json, random
 from PIL import Image, ImageDraw
 F = (127, 158, 190)
 
 def par(o, b, alto, largo):
-    """o: original; b: novo (qualquer escala). Os dois no mesmo tamanho."""
+    """Show original o and redraw b (any scale) at the same size."""
     s = min(alto / o.height, largo / o.width, 12); t = (max(1, round(o.width * s)), max(1, round(o.height * s)))
     q = Image.new('RGBA', (t[0] * 2 + 4, t[1]), F + (255,)); q.alpha_composite(o.resize(t, 0)); q.alpha_composite(b.resize(t, 3), (t[0] + 4, 0)); return q.convert('RGB')
 

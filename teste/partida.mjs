@@ -1,12 +1,12 @@
-// Refaz a partida de 150 entradas e compara com o motor antigo (gabarito), ação por ação: cena, ator,
-// rotina, quadro, vídeos no ar com o quadro de cada um, sons e cursores. Para na primeira diferença.
+// Replay 150 inputs and compare each action to the reference engine (gabarito). Check scene, actor, routine,
+// frame, active videos and their frames, sounds and cursors. Stop at the first mismatch.
 //
-//   node teste/partida.mjs              igual ao gabarito, com cada comando na ordem dele
-//   node teste/partida.mjs --salva 60   salva e restaura num jogo novo depois da ação 60
-//   node teste/partida.mjs --como-1996  o jogo como o jogador o tem, dos 152 cliques de partida-1996.json aos créditos
+//   node teste/partida.mjs              Match the reference command by command.
+//   node teste/partida.mjs --salva 60   Save and restore into a new game after action 60.
+//   node teste/partida.mjs --como-1996  Play all 152 clicks in partida-1996.json through the credits.
 //
-// O motor antigo se desvia de 1996 em alguns pontos (faixa curta que some antes da hora, por exemplo). Para comparar, o motor novo os
-// repete com `gabarito: true`; sem isso, joga pelas regras do original.
+// The reference engine differs from 1996 in places, for example by dropping a short track early. Enable
+// `gabarito: true` to reproduce those differences for comparison. Normal play follows the original rules.
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
@@ -20,11 +20,11 @@ const ESPERA = 14400
 const pacote = abrirPacote(), acoes = json(GABARITO, 'entradas.json').actions.slice(0, +op.ate)
 const retratos = json(GABARITO, 'retratos.json')
 
-// ---------- rastro: cada rotina e comando executado ----------
+// ---------- trace of every routine and command ----------
 const esperado = readFileSync(join(GABARITO, 'rastro.txt'), 'utf8').split('\n')
 const nosso = []
 let lido = 0, tique = 0, jogo
-/** Próxima linha do gabarito que o motor também escreve: R rotina, C comando, W fim de som. */
+/** Next shared reference trace entry. R marks a routine, C a command and W the end of a sound. */
 function proxima() {
   while (lido < esperado.length) {
     const l = esperado[lido++]
@@ -48,7 +48,7 @@ function diferenca(texto) {
   process.exit(1)
 }
 
-// ---------- retrato: o que está em cena ----------
+// ---------- snapshot of the scene ----------
 const retrato = e => {
   const m = e.midias[e.cena]
   return {
@@ -73,7 +73,7 @@ function confere(g, quando) {
   }
 }
 
-// ---------- partida ----------
+// ---------- playthrough ----------
 let acao = 0
 const novo = () => criarJogo({ ...pacote, semente: +op.semente, rastro, gabarito: true })
 function atender() {
@@ -126,7 +126,7 @@ for (const a of acoes) {
   if (fez !== quem) diferenca(`o clique chamou ${fez}, devia chamar ${quem}`)
   atender()
   confere(retratos[acao * 2 - 1], 'logo depois do clique')
-  if (acao === 70) { jogo.avancar(); atender() } // o gabarito também anda um quadro aqui
+  if (acao === 70) { jogo.avancar(); atender() } // the reference also advances one frame here
   espera(jogo.livre)
   confere(retratos[acao * 2], 'com o jogador livre de novo')
   if (op.salva.includes(String(acao))) {

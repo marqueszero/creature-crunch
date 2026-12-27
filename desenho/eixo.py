@@ -1,33 +1,34 @@
-"""Eixo: acha o meio de cada linha do original, de ponta a ponta, com a largura dela.
+"""Trace each original stroke's centerline and width from end to end.
 
-A régua diz quanta tinta há em cada ponto. Linha fraca ou picotada some quando se olha ponto por ponto;
-seguida pelo eixo (o alto da crista da tinta), ela é uma linha só. Serve para desenhar e para conferir."""
+The ink map measures coverage per point. Following the ridge connects weak or broken lines missed by
+pointwise tests. Use it for drawing and inspection."""
 import numpy as np
 from numba import njit
 from scipy import ndimage as ndi
 
-S = .62                                                     # largura da lente, em pontos do original
+S = .62                                                     # filter width in original points
 
 def _unidade(s=S):
-    """Curvatura da crista de uma linha reta de 1 ponto de largura, para ler largura direto da curvatura."""
+    """Calibrate width from the ridge curvature of a straight, one-point-wide stroke."""
     x = np.arange(-6, 7); z = np.zeros((13, 13)); z[6] = 1.
     return -ndi.gaussian_filter(z, s, order=(2, 0))[6, 6]
 U = _unidade()
 
 def crista(I, s=S):
-    """Por ponto: força (largura aparente), direção ao longo e deslocamento até o eixo. I entre 0 e 1."""
+    """For each point return strength (apparent width), tangent direction and offset to the centerline. I
+    ranges from 0 to 1."""
     g = lambda o: ndi.gaussian_filter(I.astype(np.float64), s, order=o, mode='nearest')
     gy, gx, yy, xx, xy = g((1, 0)), g((0, 1)), g((2, 0)), g((0, 2)), g((1, 1))
-    d = np.sqrt((xx - yy) ** 2 + 4 * xy * xy); l1 = .5 * (xx + yy - d); l2 = .5 * (xx + yy + d)   # l1 = a mais negativa
-    a = .5 * np.arctan2(2 * xy, xx - yy) + np.pi / 2       # direção da maior; a outra é a de través
+    d = np.sqrt((xx - yy) ** 2 + 4 * xy * xy); l1 = .5 * (xx + yy - d); l2 = .5 * (xx + yy + d)   # l1 is the most negative
+    a = .5 * np.arctan2(2 * xy, xx - yy) + np.pi / 2       # direction of the larger eigenvalue. The other runs across the line.
     nx, ny = np.cos(a), np.sin(a)
     t = -(gx * nx + gy * ny) / np.where(np.abs(l1) > 1e-6, l1, -1e-6)
     f = np.maximum(-l1, 0) / U
-    return f, nx, ny, t, -l2 / np.minimum(l1, -1e-6)        # o último: 0 numa linha reta, perto de -1 num pingo
+    return f, nx, ny, t, -l2 / np.minimum(l1, -1e-6)        # last value is 0 on a straight line and near −1 on a dot
 
 @njit(cache=True, fastmath=True)
 def _liga(f, nx, ny, t, forte, fraco):
-    """Pontos de eixo ligados em cadeias, sempre seguindo a direção. Devolve (x, y, largura) e os começos."""
+    """Link ridge points into chains along the local direction. Return (x, y, width) and chain starts."""
     h, w = f.shape; vale = np.zeros((h, w), np.bool_)
     for y in range(h):
         for x in range(w): vale[y, x] = f[y, x] > fraco and abs(t[y, x] * nx[y, x]) <= .62 and abs(t[y, x] * ny[y, x]) <= .62
@@ -42,7 +43,7 @@ def _liga(f, nx, ny, t, forte, fraco):
         for lado in (0, 1):
             y = y0; x = x0; dx = -ny[y, x]; dy = nx[y, x]
             if lado: dx = -dx; dy = -dy
-            if lado:                                       # inverte o que já foi andado e segue do outro lado
+            if lado:                                       # reverse the path so far and continue in the opposite direction
                 for i in range(n0 // 2):
                     a = A[i, 0]; b = A[i, 1]; A[i] = A[n0 - 1 - i]; A[n0 - 1 - i, 0] = a; A[n0 - 1 - i, 1] = b
                 A[n0, 0] = y0; A[n0, 1] = x0; n0 += 1
@@ -62,7 +63,7 @@ def _liga(f, nx, ny, t, forte, fraco):
                 if by < 0: break
                 fim = usado[by, bx]
                 A[n0, 0] = by; A[n0, 1] = bx; n0 += 1
-                if fim: break                              # encostou noutra linha: chega até ela e para
+                if fim: break                              # extend to the intersecting line and stop
                 usado[by, bx] = True
                 ex = -ny[by, bx]; ey = nx[by, bx]
                 if ex * dx + ey * dy < 0: ex = -ex; ey = -ey
@@ -71,7 +72,7 @@ def _liga(f, nx, ny, t, forte, fraco):
         for i in range(n0):
             if q >= len(P): break
             y = A[i, 0]; x = A[i, 1]; P[q, 0] = x + t[y, x] * nx[y, x]; P[q, 1] = y + t[y, x] * ny[y, x]; P[q, 2] = f[y, x]; q += 1
-        # quem está colado de lado na linha já foi contado por ela
+        # adjacent points alongside the line are already accounted for
         for i in range(n0):
             y = A[i, 0]; x = A[i, 1]; k = 1 if abs(nx[y, x]) > .38 else 0; l = 1 if abs(ny[y, x]) > .38 else 0
             sx = (1 if nx[y, x] > 0 else -1) * k; sy = (1 if ny[y, x] > 0 else -1) * l
@@ -83,12 +84,13 @@ def _liga(f, nx, ny, t, forte, fraco):
     return P[:q], np.array(ini)
 
 def _pintas(c, redondo, alcance=4):
-    """Pintas em fila (dado, sarda) não são uma linha: corta onde a tinta some por mais de um ponto entre dois trechos fortes."""
+    """Separate aligned dots such as die pips or freckles by cutting gaps longer than one
+    point between strong strokes."""
     v = c[:, 2]; n = len(v)
     if n < 5: return [c]
     esq = np.array([v[max(i - alcance, 0):i + 1].max() for i in range(n)]); dir_ = np.array([v[i:i + alcance + 1].max() for i in range(n)])
     vale = np.r_[False, (v < .42 * np.minimum(esq, dir_)) & (np.minimum(esq, dir_) > .55), False]
-    # dois topos redondos com um vale raso entre eles também são duas pintas
+    # a shallow valley between two round peaks also indicates separate dots
     R = lambda i, j: (redondo[max(i, 0):j] & (v[max(i, 0):j] > .6)).any()
     if redondo.sum() >= 2: vale[1:-1] |= np.array([v[i] < .72 * min(esq[i], dir_[i]) and R(i - alcance, i) and R(i + 1, i + 1 + alcance) for i in range(n)])
     q = np.diff(vale.astype(int)); o = []; k = 0
@@ -97,7 +99,7 @@ def _pintas(c, redondo, alcance=4):
     return [z for z in o + [c[k:]] if len(z)]
 
 def linhas(I, forte=.24, fraco=.11, menor=1.4):
-    """Lista de eixos (n×3: x, y, largura) em pontos do original, origem no canto da imagem."""
+    """List n×3 centerlines (x, y, width) in original points from the image corner."""
     f, nx, ny, t, r = crista(I)
     p, ini = _liga(f, nx, ny, t, forte, fraco); o = []
     for a, b in zip(ini[:-1], ini[1:]):
@@ -109,7 +111,7 @@ def linhas(I, forte=.24, fraco=.11, menor=1.4):
     return o
 
 def alisa(c, passo=.25, sig=.8):
-    """Reamostra a passo igual e alisa posição e largura, com as pontas no lugar."""
+    """Resample evenly and smooth position and width with fixed endpoints."""
     s = np.r_[0, np.cumsum(np.hypot(*np.diff(c[:, :2], axis=0).T))]
     k = np.r_[True, np.diff(s) > 1e-6]; c = c[k]; s = s[k]
     n = max(int(np.ceil(s[-1] / passo)), 2) + 1; u = np.linspace(0, s[-1], n); q = np.stack([np.interp(u, s, c[:, i]) for i in range(3)], 1)
@@ -119,7 +121,7 @@ def alisa(c, passo=.25, sig=.8):
     return z
 
 def fita(c, ponta=.45, fino=.16):
-    """Eixo com largura → contorno fechado, de ponta redonda e afinada."""
+    """Turn a variable-width centerline into a closed outline with rounded, tapered ends."""
     p = c[:, :2]; w = np.maximum(c[:, 2], fino) / 2
     u = np.r_[0, np.cumsum(np.hypot(*np.diff(p, axis=0).T))]; d = np.minimum(u, u[-1] - u)
     w = w * (ponta + (1 - ponta) * np.clip(d / .9, 0, 1) ** .7)

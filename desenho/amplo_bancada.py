@@ -1,6 +1,11 @@
-"""Bancada do conserto à mão: tira de um lote de folhas só os desenhos pedidos, no ponto exato em que o amplo_mao.py os recebe, para riscar e ver em segundos sem remontar a cena.
-Guardar (PASTA tem f/ e q/):  amplo_bancada.py guarda PASTA SAIDA "Cena=1,2,3" …      → SAIDA/<pasta>-<n>.npz (o = 1996 com a folga, u = ampliado e assinado, antes da mão)
-Ver:  amplo_bancada.py ve SAIDA FOLHA.png "Cena=1,2,3" x0,y0,x1,y1|- [fator 22]      → 1996 com régua em pontos do desenho | ampliado | com a mão de agora. A caixa é em pontos de 1996; «-» = o desenho todo."""
+"""Extract selected drawings from a sheet batch at the point where amplo_mao.py receives them. Preview edits in
+seconds without rebuilding the scene.
+  amplo_bancada.py guarda DIR OUTPUT "Scene=1,2,3" …
+DIR contains f/ and q/. OUTPUT/<folder>-<n>.npz holds o (padded 1996 sprite) and u (upscaled with color and
+alpha restored, before manual edits).
+  amplo_bancada.py ve OUTPUT SHEET.png "Scene=1,2,3" x0,y0,x1,y1|- [zoom 22]
+Compare the original with a ruler, the upscale and the current edits. Coordinates are in 1996 points. Use -
+for the whole drawing."""
 import sys, os
 import numpy as np
 from PIL import Image, ImageDraw

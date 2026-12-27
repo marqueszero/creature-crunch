@@ -1,4 +1,5 @@
-"""Sala larga em 1× com os objetos no lugar, para olhar. Usa a peça continuada (lados_pecas) quando há. Uso: lados_monta.py estados.json PASTA_1X SAIDA [--sem] [--com desenho,desenho] pasta …"""
+"""Preview the 1× wide room with objects in place, using extended sprites from lados_pecas where available.
+  lados_monta.py estados.json PASTA_1X OUTPUT [--sem] [--com drawing,drawing] folder …"""
 import sys, json
 from PIL import Image
 from multiprocessing import Pool

@@ -1,6 +1,10 @@
-"""O que se mexe e acaba em corte reto na emenda da tela larga. Mede cada desenho de vídeo como a página o mostra: aparado na borda onde a sala tem algo pintado na frente
-(lados_sobra.ATRAS), inteiro nos outros lados. Peça já continuada (lados_pecas.QUEM) é medida depois de continuada. Uso: lados_movimento.py estados.json SAIDA.json [pasta …]
-SAIDA: [{ cena, pasta, lado, video, secao, desenhos: [[desenho, pontos do corte, quadros no vídeo, quadros vistos]], px, quadros, visto, total, atras, larga }]"""
+"""Find moving sprites cut straight at a widescreen seam. Measure them as the browser draws them, clipped
+behind foreground objects (lados_sobra.ATRAS) and full elsewhere. Measure extended sprites
+(lados_pecas.QUEM) after extension.
+  lados_movimento.py estados.json OUTPUT.json [folder …]
+Output rows contain cena (scene), pasta (folder), lado (side), video, secao (section), desenhos (drawing ID,
+cut length, video frames, observed frames), px, quadros (frames), visto (seen), total, atras
+(behind) and larga (wide)."""
 import sys, json, os
 import numpy as np
 from multiprocessing import Pool
@@ -11,8 +15,9 @@ import lados_pecas, lados_cenas
 AQUI = os.path.dirname(os.path.abspath(__file__))
 
 def corte(c, n, i, lado):
-    """Pontos da coluna em que o desenho acaba, se ela cai na borda do palco ou fora dele; 0 se ele acaba sozinho antes. A última coluna do disco às vezes é quase
-    transparente e o corte está na de dentro: valem as três da ponta, descontado o que é só curva fechando."""
+    """Count points in the sprite's final column if it ends at or beyond the stage edge. Return 0 if it ends
+    earlier. The disc's last column can be almost transparent, so check the last three
+    and discount natural curves."""
     e = lados_pecas.estende(c, i) if i in lados_pecas.QUEM.get(c, {}) else None
     if e: a, x, _ = e; w = a.shape[1]; atras = False
     else: d = MIDIA['cenas'][c]['desenhos'][i]; x, w = d[5], d[3]; atras = lado in ATRAS.get(n, '')

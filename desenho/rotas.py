@@ -1,5 +1,7 @@
-"""Mede cada desenho para escolher o caminho: curva (cor chapada), pintura (textura) ou o próprio fundo.
-Uso: rotas.py PASTA → PASTA/rotas.json {cena: [[chapado, área, parte igual ao fundo da cena, parte opaca, parte da beira cortada reto, macio], …]}"""
+"""Measure each drawing to choose curves for flat fills, painting for texture or the background itself.
+  rotas.py DIR
+DIR/rotas.json maps each scene to rows of flatness, area, background match fraction, opacity fraction,
+straight-cut edge fraction and softness."""
 import sys, os, json, time
 import numpy as np
 from multiprocessing import Pool

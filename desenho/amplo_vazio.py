@@ -1,5 +1,7 @@
-"""Buraquinho do recorte de 1996 (até 10 pontos vazios no meio do desenho) que o ampliador contornou de preto, como se fosse traço.
-Uso: [CC_JUNTOS=3] amplo_vazio.py PACOTE Cena …      → uma linha por cena: desenho(x,y)nPONTOS:quanto escureceu. De 0,25 para cima, olhe."""
+"""Find original cutout holes (up to 10 empty points inside a drawing) that gained black
+outlines during upscaling.
+  [CC_JUNTOS=3] amplo_vazio.py PACKAGE Scene …
+One line per scene with drawing(x,y)nPOINTS:darkening. Inspect values of 0.25 or more."""
 import sys, os
 import numpy as np, multiprocessing as mp
 from PIL import Image

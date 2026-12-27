@@ -1,4 +1,5 @@
-"""Quadro montado do laboratório: cenário largo + cada desenho no lugar. Uso: lab_montado.py CAMADAS(cena:desenho,…) LARGO.png SAIDA.png ORIGINAL.png"""
+"""Composite a lab frame with its wide background and sprites in position.
+  lab_montado.py LAYERS(scene:drawing,…) WIDE.png OUTPUT.png ORIGINAL.png"""
 import sys, os
 import numpy as np
 from PIL import Image
@@ -12,7 +13,7 @@ def um(a):
     return i, ch, desenha.desenha(im, desenha.paleta_cena(c))[0]
 
 def pintado(im):
-    """Recorte com textura de tinta: cor pelo caminho do cenário, borda pela área coberta."""
+    """For a textured cutout, process color like a background and derive edges from coverage."""
     a = im.astype(np.float32); m = a[..., 3:] / 255
     from scipy import ndimage as ndi
     perto = ndi.distance_transform_edt(m[..., 0] < .9, return_distances=False, return_indices=True); cor = a[..., :3][perto[0], perto[1]]

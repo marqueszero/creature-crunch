@@ -1,4 +1,5 @@
-"""As duas beiras da cena de perto, com régua: cenário e sala com os objetos. Uso: lados_borda.py estados.json SAIDA pasta …"""
+"""Inspect both edges up close with rulers, showing the background alone and with objects.
+  lados_borda.py estados.json OUTPUT folder …"""
 import sys, json, os
 from PIL import Image, ImageDraw
 from multiprocessing import Pool

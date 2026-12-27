@@ -1,6 +1,7 @@
-"""Laboratório largo em 1× (854×480, como se fosse de 1996): o miolo é o do disco e as laterais são desenhadas aqui, com o grão tecido dele.
-A sala inteira passa depois pelo ampliador, e a emenda some porque tudo tem o mesmo grão. Coordenadas do jogo; o palco vai de 0 a 640.
-Uso: lab_lados.py SAIDA.png"""
+"""Build the wide lab at 1× (854×480) with the original center and new sides textured from the disc.
+Upscale the entire room together so matching grain hides the join. Original stage
+coordinates run from 0 to 640.
+  lab_lados.py OUTPUT.png"""
 import sys, os
 import numpy as np
 from scipy import ndimage as ndi
@@ -12,7 +13,7 @@ RAIZ = os.environ.get('CC_PACOTE') or os.path.join(os.path.dirname(os.path.abspa
 R = np.random.default_rng(1996)
 
 def curva(pts, n=14):
-    """Catmull-Rom pelos pontos dados."""
+    """Catmull-Rom curve through the given points."""
     p = np.array(pts, float); q = np.vstack([2 * p[0] - p[1], p, 2 * p[-1] - p[-2]]); o = []
     for i in range(1, len(q) - 2):
         a, b, c, d = q[i - 1:i + 3]; t = np.linspace(0, 1, n, endpoint=False)[:, None]
@@ -20,14 +21,14 @@ def curva(pts, n=14):
     return np.vstack(o + [p[-1:]])
 
 def treme(p, amp=.22, passo=1.0, onda=5):
-    """Contorno de pincel sobre papel: a mão boa tem um tremido pequeno e comprido."""
+    """Give the brush outline a slight, long-wave wobble like a steady hand on paper."""
     p = np.array(p, float); d = np.r_[0, np.cumsum(np.hypot(*np.diff(np.vstack([p, p[:1]]), axis=0).T))]
     s = np.arange(0, d[-1], passo); q = np.vstack([p, p[:1]]); x = np.interp(s, d, q[:, 0]); y = np.interp(s, d, q[:, 1])
     n = ndi.gaussian_filter1d(R.standard_normal((2, len(s))), onda, axis=1, mode='wrap'); n /= n.std() + 1e-9
     return np.column_stack([x, y]) + amp * n.T
 
 class Tela:
-    """Uma lateral de 107 pontos, começando no ponto x0 do jogo."""
+    """A 107-point side panel starting at game coordinate x0."""
     def __init__(s, x0): s.x0 = x0; s.a = np.zeros((ALT, LADO, 3), np.float32)
     def mascara(s, pols, macio=.35):
         m = contorno.pinta([np.asarray(p) - [s.x0, 0] for p in pols], ALT, LADO, 1.)
@@ -44,37 +45,38 @@ def ruido(sig):
     return (z / z.std()).astype(np.float32)
 
 def campo(cor, grao=3., mancha=3.):
-    """Tinta lisa com o grão miúdo do disco (um ponto) e mancha larga."""
+    """Smooth paint with fine one-point disc grain and broad mottling."""
     c = np.array(cor, np.float32); l = 1 + (grao * (.7 * ruido(0) + .6 * ruido(.6)) + mancha * ruido(6)) / max(c.mean(), 20)
     return c * l[..., None]
 
 def tubo(im, topo, fundo, xs, semente):
-    """Cano continuado com a tinta dele mesmo: a faixa é endireitada (altura no cano × distância), tecida e entortada de volta. Os anéis vermelhos não são copiados."""
+    """Extend a pipe with its own texture. Straighten the strip to height along the pipe versus distance,
+    synthesize the texture and bend it back. Exclude the red rings."""
     H = 84; xx = np.arange(0, 96); v = (np.arange(H) + .5) / H; Y = topo(xx + .5) + v[:, None] * (fundo(xx + .5) - topo(xx + .5))
     q = lambda a, y, x, m: np.stack([ndi.map_coordinates(a[..., k], [y - .5, x - .5], order=1, mode=m) for k in range(a.shape[-1])], -1)
     f = q(im.astype(np.float32), Y, np.broadcast_to(xx + .5, Y.shape), 'nearest'); verm = f[..., 0] - f[..., 2] > 34
-    ok = ~ndi.binary_dilation(verm, np.ones((3, 3))); ok[:, 62:] = False                  # dali para a direita o cano faz a curva
+    ok = ~ndi.binary_dilation(verm, np.ones((3, 3))); ok[:, 62:] = False                  # the pipe bends to the right of here
     r = tece(f[:, ::-1], ok[:, ::-1], LADO + 4, P=14, O=5, alcance_y=5, semente=semente, borda=True, tenta=300)[:, ::-1]
     X, YY = np.meshgrid(xs, np.arange(ALT) + .5); V = (YY - topo(X)) / (fundo(X) - topo(X)) * H
     return q(r, np.clip(V, .5, H - .5), X + LADO + 4, 'nearest')
 
 def plaina(z, F, m, sig=7, resto=.2):
-    """Tira a diferença de tom entre retalhos e repõe o tom da parede do miolo, altura por altura."""
+    """Level the patch colors and restore the center wall's tone row by row."""
     med = np.stack([ndi.median_filter(z[..., k], 9) for k in range(3)], -1); baixo = np.stack([ndi.gaussian_filter(med[..., k], sig, mode='nearest') for k in range(3)], -1)
     m = m & (np.arange(m.shape[1]) < 110); y = np.nonzero(m.sum(1) > 13)[0]; t = np.array([np.median(F[j][m[j]], 0) for j in y])
     t = np.stack([ndi.gaussian_filter1d(np.interp(np.arange(ALT), y, t[:, k]), 13) for k in range(3)], -1)[:, None]
     return np.clip(z - baixo + resto * (baixo - baixo.mean(1, keepdims=True)) + t, 0, 255)
 
 def lados(im):
-    """im: original 640×480 → (esquerda, direita), 480×107 cada."""
+    """Given a 640×480 original im, return left and right sides of 480×107 each."""
     a = im.astype(int); r, g, b = a[..., 0], a[..., 1], a[..., 2]; F = im.astype(np.float32); yy, xx = np.mgrid[:480, :640]
     fecha = lambda m: ndi.binary_erosion(ndi.binary_closing(np.pad(m, 8), np.ones((5, 5)))[8:-8, 8:-8], np.ones((3, 3)), border_value=1)
-    parede = fecha((r > 140) & (g < 85) & (b < 45)) & (yy < 398) & (xx < 240)              # antes do canto da sala, para não copiar a quina
+    parede = fecha((r > 140) & (g < 85) & (b < 45)) & (yy < 398) & (xx < 240)              # stop before the room corner to avoid duplicating it
     poca = fecha((r > 95) & (g < 50) & (b < 45)) & (yy > 392); movel = np.zeros((480, 640), bool); movel[343:399, 0:66] = True
     maquina = np.zeros((480, 640), bool); maquina[150:386, 545:] = True; maquina[0:386, 575:] = True
     esq = lambda m, **k: tece(F[:, ::-1], m[:, ::-1], LADO, P=20, O=7, **k)[:, ::-1]; dir_ = lambda m, P=20, O=7, **k: tece(F, m, LADO, P=P, O=O, **k)
     ret = lambda x0, y0, x1, y1: np.array([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], float); fora = X0 - 6
-    # ---------- esquerda
+    # ---------- left
     t = Tela(X0); t.pinta([ret(fora, -5, 0, 402)], plaina(esq(parede, alcance_y=40, semente=3), F, parede), 0)
     verde = campo((97, 92, 36), 5, 5)
     for x, y, c in ((-34, 214, 1.), (-78, 236, .9), (-52, 262, 1.05), (-92, 300, .95), (-22, 292, .85), (-66, 18, .8)):
@@ -102,13 +104,13 @@ def lados(im):
     oliva = campo((50, 43, 22), 4, 2); folha = lambda x, y, c: mancha([(x - 6 * c, y), (x, y - 1.8 * c), (x + 7 * c, y - .6), (x + 4 * c, y + 1.9 * c), (x - 3 * c, y + 1.7 * c), (x - 6 * c, y)], oliva, .15)
     for q in ((-30, 456, 1.2), (-72, 474, .9), (-98, 424, .8)): folha(*q)
     E = t.a
-    # ---------- direita: a frente da máquina acaba numa quina rebitada, e dali em diante é o costado dela, na sombra
+    # ---------- right. The machine's front ends in a riveted corner and the side beyond it lies in shadow.
     t = Tela(640.); chapa = dir_(maquina, P=26, O=9, alcance_y=9, semente=11, tenta=500); t.pinta([ret(634, -5, 760, 392)], chapa, 0)
     quina = lambda y: 688 + .018 * y; ys = np.linspace(-6, 394, 30)
     lado = lambda d: np.column_stack([quina(ys) + d, ys])
     t.pinta([np.vstack([lado(0), [[760, 394], [760, -6]]])], chapa * .5 + np.array([3, 3, 4]))
-    t.pinta([np.vstack([lado(-3.4), lado(-.8)[::-1]])], chapa * 1.1 + np.array([30, 21, 7]), .5, .75)           # o fio de luz da quina
-    # respiro no costado e a mangueira que sai dele
+    t.pinta([np.vstack([lado(-3.4), lado(-.8)[::-1]])], chapa * 1.1 + np.array([30, 21, 7]), .5, .75)           # thin highlight along the corner
+    # side vent and hose leading out of it
     for k in range(8):
         y = 58 + 9 * k; t.pinta([treme([[700, y], [737, y - 5.5], [737, y - 1.3], [700, y + 4.4]], .1)], campo((14, 13, 12), 1, .4)); t.pinta([treme([[700, y + 4.6], [737, y - 1.1], [737, y + .2], [700, y + 6]], .08)], campo((74, 58, 28), 3, 2), forca=.8)
     pd = dir_(poca, alcance_y=70, semente=7); preto = campo((25, 25, 25), 1.4, .4); oliva = campo((50, 43, 22), 4, 2)
@@ -120,7 +122,8 @@ def lados(im):
     return casa(E[:, ::-1], F)[:, ::-1], casa(t.a, F[:, ::-1])
 
 def casa(lado, miolo, alcance=22):
-    """Acerta o tom da lateral ao do miolo na emenda e vai soltando para fora. As duas começam na emenda."""
+    """Match the side panel to the center at the seam and fade the correction outward. Both
+    arrays start at the seam."""
     dif = np.median(miolo[:, :4], 1) - np.median(lado[:, :4], 1); dif = np.clip(ndi.gaussian_filter1d(ndi.median_filter(dif, (7, 1)), 2, axis=0), -26, 26)
     return np.clip(lado + dif[:, None] * np.exp(-(np.arange(lado.shape[1]) / alcance) ** 1.5)[None, :, None], 0, 255)
 

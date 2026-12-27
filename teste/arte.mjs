@@ -1,5 +1,6 @@
-// O botão da arte: troca no meio do jogo sem parar nem voltar, lembra a escolha, escolhe o tamanho pela tela e some se o pacote não está no ar.
-// Uso: node teste/arte.mjs [endereço] [pasta das fotos]     (com `node teste/servir.mjs` de pé)
+// Check that switching art preserves playback and progress, remembers the choice, matches screen size and
+// hides the button when the package is unavailable. Start node teste/servir.mjs first.
+//   node teste/arte.mjs [URL] [screenshot directory]
 import { join } from 'node:path'
 import { criarJogo } from '../motor/jogo.js'
 import { abrir, dormir } from './navegador.mjs'
@@ -20,7 +21,7 @@ try {
   const a = await estado(); exige(a.arte === 'p' && a.largura === 1440 && a.marcado === 'nova', `abriu em ${JSON.stringify(a)}`); await dormir(400); await foto('nova')
   await botao('1996'); await n.ate(`pacote.arte === '1996' && palco.width % 640 === 0`); await dormir(300); const b = await estado(); await foto('1996')
   exige(b.cena === CENA && b.quadro > a.quadro && b.quadro - a.quadro < 90 && b.marcado === '1996', `depois da troca: ${JSON.stringify([a, b])}`)
-  for (const q of ['nova', '1996', 'nova', '1996', 'nova']) { await botao(q); await dormir(30) } // indeciso: vale a última
+  for (const q of ['nova', '1996', 'nova', '1996', 'nova']) { await botao(q); await dormir(30) } // the last choice wins
   await n.ate(`pacote.arte === 'p' && palco.width === 1440 && pagina.quadroNaTela()`)
   await n.js(`document.querySelector('[data-acao=pausar]').click()`); const c = await estado(); await botao('1996'); await n.ate(`pacote.arte === '1996'`); await dormir(200); await foto('pausa-1996'); const d = await estado()
   exige(d.quadro === c.quadro, 'andou com o jogo pausado')

@@ -1,5 +1,6 @@
-// Quanto se espera numa internet comum, com o navegador vazio: do endereço à capa pronta, do botão à abertura na tela, e de escolher uma sala até ela aparecer e andar.
-// Uso: node teste/chegada.mjs [--pasta ".,/tmp/antes"] [--cenas "Foyer,Lab"] [--mbit 20] [--ms 30] [--motor chromium] [--tela 1470x860@2] [--trechos arquivo do leve.mjs]
+// Measure a fresh browser on a typical connection. Time navigation to an interactive title screen, button
+// press to visible intro and room selection to the first moving frame.
+//   node teste/chegada.mjs [--pasta ".,before"] [--cenas "Foyer,Lab"] [--mbit 20] [--ms 30] [--motor chromium] [--tela 1470x860@2] [--trechos file-from-leve.mjs]
 import { resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { json } from './pacote.mjs'
@@ -26,4 +27,4 @@ async function uma(pasta, t) {
   } finally { await n.close(); s.fechar() }
 }
 for (const t of json(op.trechos).filter(t => op.cenas.split(',').includes(t.cena))) await Promise.all(op.pasta.split(',').map(p => uma(p, t)))
-process.exit() // o HTTP/2 deixa conversas abertas
+process.exit() // HTTP/2 keeps connections open

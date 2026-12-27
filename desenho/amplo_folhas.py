@@ -1,7 +1,8 @@
-"""Folhas para o ampliador: os desenhos de uma cena encaixados pela silhueta em fundo liso, vizinhos de animação na mesma folha.
-Uso: amplo_folhas.py SAIDA [--w 640 --h 480 --cor r,g,b --so i,j,k --nome sufixo] cena …
-Sai: SAIDA/<pasta>[sufixo]-NN.png e .json { cena, cor, pecas: { desenho: [X, Y, L, A] } }  X, Y = canto da peça (com a folga M em volta) na folha.
-Desenho repetido no disco (mesmo recorte e mesmo lugar) entra uma vez só: quem usa pergunta por `unicos`."""
+"""Pack a scene's silhouettes on solid sheets for upscaling. Keep adjacent animation frames together.
+  amplo_folhas.py OUTPUT [--w 640 --h 480 --cor r,g,b --so i,j,k --nome suffix] scene …
+Write OUTPUT/<folder>[suffix]-NN.png and matching JSON { cena, cor, pecas: { drawing: [X, Y, L, A] } } for
+scene, color and sprites. X and Y locate the padded corner (margin M), L and A give width and height.
+Store duplicates with the same crop and position once. Look them up via unicos (unique drawings)."""
 import sys, os, json
 import numpy as np
 from scipy import ndimage as ndi
@@ -11,16 +12,18 @@ from recorta import MIDIA
 from pacote4k import peca
 import desenha
 from amplo_costura import costura, barra
-M = 4; COR = (150, 165, 180); BORDA = 8; G = 4               # G = passo da grade de encaixe
+M = 4; COR = (150, 165, 180); BORDA = 8; G = 4               # G is the packing grid spacing
 
 def unicos(c):
-    """{desenho: desenho que o representa}, com a regra do pacote4k: borda do palco e laterais do laboratório não são a mesma peça em outro lugar."""
+    """Map each drawing to its representative using pacote4k's rule. Stage edges and lab
+    extensions depend on position."""
     p = {}; o = {}
     for i, d in enumerate(MIDIA['cenas'][c]['desenhos']): o[i] = p.setdefault((*d[:5], d[5] if d[5] <= 0 else 1), i)
     return o
 
 def moldura(c, i):
-    """A peça com folga M em volta; o corte reto na beira do palco (ou de cor cheia) continua folga adentro, para o ampliador não inventar um fim."""
+    """Pad each sprite by M. Extend straight stage cuts or solid edges into the margin so the upscaler
+    will not invent an ending."""
     im, x, y = peca(c, i); im = costura(im, x) if c == 'Lab' and (x < 0 or x + im.shape[1] > 640) else im; im = barra(im, x, y) if (c, i) == ('Lab', 510) else im; o = desenha.emoldura(im, M); h, w = im.shape[:2]; e = np.pad(im, ((M, M), (M, M), (0, 0)), mode='edge')
     E, D = (-107, 747) if c == 'Lab' else (0, 640)
     if x <= E or x == 0: o[:, :M] = e[:, :M]
@@ -30,7 +33,8 @@ def moldura(c, i):
     return o, x, y
 
 def cor_da_folha(c):
-    """A cor clara mais longe de tudo o que a cena usa (o vazio não pode parecer cinza de metal nem azul de camisa). Pesa a área de cada cor; clara, porque o contorno é preto."""
+    """Choose a light background far from the scene palette, weighted by color area. Empty space must stand out
+    from gray metal, blue shirts and black outlines."""
     from recorta import desenho
     u = sorted(set(unicos(c).values())); u = u[::max(1, len(u) // 150)]; q = []
     for i in u: a = np.array(desenho(c, i)[0]); q.append(a[a[..., 3] > 200][:, :3])
@@ -43,7 +47,8 @@ def sobre(o, cor):
 
 @njit(cache=True)
 def lugar_livre(oc, py, px, mh, mw, b):
-    """Primeiro canto livre, de cima para baixo e da esquerda para a direita. Os pontos da silhueta vêm embaralhados: quase sempre o primeiro já diz não."""
+    """Find the first free corner scanning top to bottom, left to right. Shuffle silhouette samples so the
+    first often rules out a placement."""
     H, W = oc.shape
     for Y in range(b, H - b - mh + 1):
         for X in range(b, W - b - mw + 1):
@@ -54,7 +59,8 @@ def lugar_livre(oc, py, px, mh, mw, b):
     return -1, -1
 
 def encaixa(L, W, H):
-    """L = [(i, RGBA)] na ordem da animação → folhas [(w, h, {i: (X, Y)})]. Cada folha recebe o maior que falta entre os próximos da fila e o que mais couber."""
+    """Pack L = [(i, RGBA)] in animation order into sheets [(w, h, {i: (X, Y)})]. Start each with the largest
+    pending sprite near the front of the queue and fill the remaining space."""
     pol = lambda m: m[:m.shape[0] // G * G, :m.shape[1] // G * G].reshape(m.shape[0] // G, G, -1, G).any((1, 3))
     masc = {}
     for i, o in L:
@@ -76,7 +82,7 @@ def encaixa(L, W, H):
 def cena(c, sai, W=640, H=480, cor=None, so=None, nome=''):
     cor = cor or cor_da_folha(c); u = unicos(c); L = [(i, moldura(c, i)[0]) for i in sorted(set(u.values())) if so is None or i in so]; L = [(i, o) for i, o in L if (o[..., 3] > 0).any()]; D = dict(L); F = encaixa(L, W, H); pasta = MIDIA['cenas'][c]['pasta']
     for n, (w, h, pos) in enumerate(F):
-        if n == len(F) - 1:                                  # a última encolhe para o que tem
+        if n == len(F) - 1:                                  # shrink the last sheet to fit
             h = -(-(max(Y + D[i].shape[0] for i, (X, Y) in pos.items()) + BORDA) // 16) * 16; w = -(-(max(X + D[i].shape[1] for i, (X, Y) in pos.items()) + BORDA) // 16) * 16
         o = np.empty((h, w, 3), np.uint8); o[:] = cor
         for i, (X, Y) in pos.items():

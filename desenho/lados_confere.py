@@ -1,4 +1,6 @@
-"""O miolo é o de 1996? Sala: os 640 do centro iguais ao fundo do disco (salvo a coluna da borda com cor trocada). Peça: dentro do palco, igual ao desenho do disco. Uso: lados_confere.py PASTA_1X"""
+"""Check that the central 640 columns match the disc background except for the corrupted edge column, and that
+all onstage sprite pixels match their originals.
+  lados_confere.py PASTA_1X"""
 import sys, glob, os
 import numpy as np
 from PIL import Image

@@ -1,6 +1,7 @@
-"""Tremor da linha: pedaço de 12×12 com contorno que o original repete no quadro seguinte (parado ou deslocado até 6 pontos).
-O novo tem de repetir também, em alta. Régua: o mesmo pedaço na ampliação simples (bicúbica).
-Uso: tremor_linha.py SAIDA.jsonl --acaso N SEMENTE | SAIDA.jsonl CENA ARQUIVO SECAO FAIXA PRIMEIRO N"""
+"""Measure stroke jitter in a 12×12 patch whose original outline repeats in the next frame, stationary or
+shifted by up to 6 points.
+The high-resolution patch should repeat too. Compare against simple bicubic enlargement.
+  tremor_linha.py OUTPUT.jsonl --acaso N SEED | OUTPUT.jsonl SCENE FILE SECTION TRACK FIRST N"""
 import sys, os, json, random
 import numpy as np
 from scipy import ndimage as ndi

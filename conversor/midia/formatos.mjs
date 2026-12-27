@@ -1,11 +1,12 @@
-// Leitura dos três formatos de mídia do disco de 1996: C6 (fundo), VIDEO.AUTHOR e AUDIO.AUTHOR.
-// Todo desvio do formato vira erro com posição; quem chama decide o que fazer.
+// Read the three media formats on the 1996 disc. C6 holds backgrounds, VIDEO.AUTHOR animation and
+// AUDIO.AUTHOR sound.
+// Report the offset of any format violation and let the caller decide how to handle it.
 
-const FORA = 0x7fffffff // retângulo vazio no disco: esquerda e topo no máximo, direita e base em zero
+const FORA = 0x7fffffff // empty rectangle on disc with left and top at their maximum and right and bottom at zero
 
 function exige(certo, texto) { if (!certo) throw new Error(texto) }
 
-/** Fundo C6 em cor cheia. Devolve { largura, altura, rgb }. */
+/** Read a true-color C6 background. Return width, height and RGB as { largura, altura, rgb }. */
 export function lerC6(b) {
   exige(b[0] === 1 && b[1] === 1 && b[2] === 8, `C6: cabeçalho ${b[0]}/${b[1]}/${b[2]} não é o RGB`)
   const largura = b.readUInt32LE(3), altura = b.readUInt32LE(7), tabela = 34
@@ -25,7 +26,7 @@ export function lerC6(b) {
       const repete = controle & 0x80
       exige(p + (repete ? 3 : n * 3) <= fim, `C6: linha ${y} truncada`)
       for (let i = 0; i < n; i++, d += 3) {
-        rgb[d] = b[p + 2]; rgb[d + 1] = b[p + 1]; rgb[d + 2] = b[p] // disco em BGR
+        rgb[d] = b[p + 2]; rgb[d + 1] = b[p + 1]; rgb[d + 2] = b[p] // stored as BGR
         if (!repete) p += 3
       }
       if (repete) p += 3
@@ -35,7 +36,10 @@ export function lerC6(b) {
   return { largura, altura, rgb }
 }
 
-/** VIDEO.RGB.AUTHOR → [{ quadros, bandeiras, faixas: [{ nome, itens, desenhos }] }], faixas da frente para trás. */
+/**
+ * VIDEO.RGB.AUTHOR → [{ quadros, bandeiras, faixas: [{ nome, itens, desenhos }] }]. Frames, flags and tracks
+ * in front-to-back order. Each track has a name, entries and drawings.
+ */
 export function lerVideo(b) {
   let p = 0
   const u8 = () => b[p++]
@@ -80,7 +84,7 @@ export function lerVideo(b) {
       p = ini
       const nDesenhos = u32()
       exige(nDesenhos > 0 && u8() === 1, `${onde}, cabeçalho`)
-      texto(); texto() // aplicação e cenário de quem montou
+      texto(); texto() // authoring application and scene
       const nome = texto()
       const nItens = u32()
       exige(nItens > 0 && u8() === 1, `${onde}, linha do tempo`)
@@ -122,8 +126,8 @@ export function lerVideo(b) {
 }
 
 /**
- * Pontos de um desenho: plano direto (opaco, BGR) e plano de mistura ([alfa, B, G, R], cor já
- * multiplicada pelo alfa). Devolve os dois como estão no disco, em `cru` RGBA pré-multiplicado.
+ * Each drawing has an opaque BGR plane and a blending plane with [alpha, B, G, R] premultiplied by alpha.
+ * Return both as premultiplied RGBA in `cru` (raw), preserving the disc values.
  */
 export function lerPontos(b, { w, h, dados, tamanho }) {
   const cru = Buffer.alloc(w * h * 4), fim = dados + tamanho
@@ -159,7 +163,10 @@ export function lerPontos(b, { w, h, dados, tamanho }) {
   return cru
 }
 
-/** AUDIO.AUTHOR → [{ taxa, amostras, pcm }]. Arquivo de zero byte é lugar vazio: lista vazia. */
+/**
+ * AUDIO.AUTHOR → [{ taxa, amostras, pcm }] (rate, sample count and PCM). A zero-byte
+ * placeholder gives an empty list.
+ */
 export function lerAudio(b) {
   if (!b.length) return []
   const total = b.readUInt32LE(0)
@@ -177,7 +184,7 @@ export function lerAudio(b) {
   })
 }
 
-/** CRUNCH.ADVENTURE.AUTHOR: só os nomes das cenas, com a grafia que o roteiro usa. */
+/** CRUNCH.ADVENTURE.AUTHOR gives the scene names exactly as the script spells them. */
 export function lerNomesDasCenas(b) {
   let p = 1
   const texto = () => { const n = b[p++]; const s = b.toString('latin1', p, p + n); p += n; return s }
@@ -186,7 +193,7 @@ export function lerNomesDasCenas(b) {
   return Array.from({ length: n }, texto)
 }
 
-/** *.SCENARIO.AUTHOR: nome da cena e nome do fundo. */
+/** Read the scene and background names from *.SCENARIO.AUTHOR. */
 export function lerCabecalhoDaCena(b) {
   let p = 1
   const texto = () => { const n = b[p++]; const s = b.toString('latin1', p, p + n); p += n; return s }
@@ -195,8 +202,10 @@ export function lerCabecalhoDaCena(b) {
   return { nome, fundo: texto() }
 }
 
-/** Em uns 30 cenários a primeira ou a última coluna veio do disco com vermelho e azul trocados: um risco de 1 ponto.
- *  Onde a coluna combina melhor com a vizinha depois de destrocar, repete a vizinha. */
+/**
+ * About 30 backgrounds have red and blue swapped in the first or last column, leaving a one-pixel stripe. Copy
+ * the adjacent column if swapping back makes the colors a closer match.
+ */
 export function acertarBorda({ largura, altura, rgb }) {
   const certo = Buffer.from(rgb)
   for (const [x, vizinha] of [[0, 1], [largura - 1, largura - 2]]) {

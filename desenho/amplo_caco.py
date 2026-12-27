@@ -1,5 +1,8 @@
-"""Caco claro: ponto do desenho novo mais claro do que tudo o que 1996 tem ali em volta e de um matiz que ali não existe (resto da cor da folha entre dois contornos). Lista e folha 1996 | novo, do maior para o menor.
-Uso: [CC_JUNTOS=4] amplo_caco.py PACOTE SAIDA.jpg [quantos=60] CENA [CENA…]     MODO=branco: só o branco onde 1996 não tem nada claro a 2 pontos; MATIZ=.4: quanto o matiz tem de fugir"""
+"""Find bright flecks where the sheet shows between outlines. A fleck is brighter than the local 1996 maximum
+and has a hue absent there. List and show original and new crops side by side, largest first.
+  [CC_JUNTOS=4] amplo_caco.py PACKAGE OUTPUT.jpg [count=60] SCENE [SCENE…]
+MODO=branco limits results to white with no light pixel within 2 original points.
+MATIZ=.4 sets the hue threshold."""
 import sys, os, multiprocessing as mp
 import numpy as np
 from PIL import Image, ImageDraw

@@ -1,8 +1,11 @@
-// Quanto o jogo pesa: placa de vídeo, pontos pintados, memória, desenhos reabertos e fio da página, no trecho mais cheio de cada sala da partida.
-// O tempo de placa é o que o macOS conta por processo (AGXDeviceUserClient, sem senha), somado nos processos do navegador que esta medida abriu.
-// --rato N: o mouse passeando, N telas a mais por quadro do jogo.
-// Compara versões: --pasta recebe uma ou mais pastas com web/ e motor/ e cada sala roda em todas, uma logo depois da outra.
-// Uso: node teste/leve.mjs [--pasta ".,/tmp/antes"] [--cenas "Foyer,Lab"] [--motor chromium|webkit] [--arte g|p|1996] [--tela 1470x860@2] [--segundos 20] [--cpu 4] [--ocupa] [--relogio] [--rato 3] [--rastro] [--json arquivo] [--trechos arquivo]     --trechos guarda e reaproveita os saves de cada sala
+// Measure GPU use, pixels drawn, memory, repeated image decodes and main thread work during
+// each room's busiest segment.
+// Sum macOS GPU time (AGXDeviceUserClient, no password required) across the browser processes started here.
+// --rato N moves the mouse for N extra repaints per game frame.
+// To compare versions, give --pasta one or more directories containing web/ and motor/. Run each room on all
+// versions back to back.
+//   node teste/leve.mjs [--pasta ".,before"] [--cenas "Foyer,Lab"] [--motor chromium|webkit] [--arte g|p|1996] [--tela 1470x860@2] [--segundos 20] [--cpu 4] [--ocupa] [--relogio] [--rato 3] [--rastro] [--json file] [--trechos file]
+// --trechos saves and reuses a game state per room.
 import { execFileSync } from 'node:child_process'
 import { appendFileSync, existsSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -15,7 +18,7 @@ import { servirRede } from './rede.mjs'
 const T = { type: 'string' }, { values: op } = parseArgs({ options: { pasta: { ...T, default: '.' }, cenas: { ...T, default: 'Foyer,Lab,Game Room,Pool,Laundry' }, motor: { ...T, default: 'chromium' }, arte: { ...T, default: 'g' }, tela: { ...T, default: '1470x860@2' }, segundos: { ...T, default: '20' }, cpu: { ...T, default: '1' }, json: T, trechos: T, rato: { ...T, default: '0' }, relogio: { type: 'boolean' }, ocupa: { type: 'boolean' }, rastro: { type: 'boolean' } } })
 const [width, height, dpr] = op.tela.split(/[x@]/).map(Number), { semente, fim, cliques } = json(import.meta.dirname, PARTIDA_1996), dormir = ms => new Promise(ok => setTimeout(ok, ms))
 
-/** Para cada sala, o trecho em que mais pontos diferentes passam pela tela (a mesma conta do ritmo-arte.mjs). */
+/** Find the segment with the most distinct pixels on screen per room, as in ritmo-arte.mjs. */
 export function trechos(querem, segundos) {
   const pacote = abrirPacote(), jogo = criarJogo({ ...pacote, semente }), N = 24 * segundos, janelas = new Map()
   const atender = () => { for (let p; (p = jogo.pedido()) && p.tipo !== 'fim';) jogo.responder(p.tipo === 'salvar' ? true : p.botoes === 'ok' ? 'ok' : 'sim') }
@@ -31,14 +34,15 @@ export function trechos(querem, segundos) {
 }
 
 const nosso = NOSSOS[op.motor]
-// Do Chrome, só os filhos desta medida; os ajudantes do WebKit nascem do launchd, então valem os que apareceram depois do começo.
+// Count only Chrome children from this run. WebKit helpers start via launchd, so count
+// those created since the start.
 const processos = () => {
   const l = execFileSync('ps', ['-axo', 'pid=,ppid=,command='], { encoding: 'utf8', maxBuffer: 1e8 }).split('\n').map(l => l.trim().match(/^(\d+)\s+(\d+)\s+(.*)/)).filter(Boolean)
   if (op.motor === 'webkit') return l.filter(m => nosso.test(m[3])).map(m => +m[1])
   const meus = new Set([process.pid]); for (let n = 0; n !== meus.size;) { n = meus.size; for (const m of l) if (meus.has(+m[2])) meus.add(+m[1]) }
   return l.filter(m => meus.has(+m[1]) && nosso.test(m[3])).map(m => +m[1])
 }
-/** Segundos de processador gastos até agora por estes processos, pela conta do macOS: não depende da carga da máquina. */
+/** Read cumulative CPU seconds for these processes from macOS, independent of system load. */
 const processador = pids => execFileSync('ps', ['-o', 'time=', '-p', pids.join(',')], { encoding: 'utf8' }).trim().split('\n').reduce((n, l) => n + l.trim().split(':').reduce((a, b) => a * 60 + +b, 0), 0)
 function placa() {
   const m = new Map()
@@ -49,7 +53,7 @@ function placa() {
 }
 const memoria = pids => { let mb = 0, gpu = 0; for (const pid of pids) try { const s = execFileSync('footprint', [`${pid}`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }), n = (v, u) => v * { KB: 1e-3, MB: 1, GB: 1e3 }[u], t = s.match(/Footprint: ([\d.]+) (KB|MB|GB)/); mb += n(t[1], t[2]); for (const [, v, u] of s.matchAll(/^\s*([\d.]+) (KB|MB|GB).*(?:IOAccelerator|IOSurface)/gm)) gpu += n(v, u) } catch {} return [Math.round(mb), Math.round(gpu)] }
 
-// Conta, dentro da página, os pontos que cada comando pinta (já com o recorte) e os desenhos abertos mais de uma vez.
+// Count pixels painted after clipping for each command in the page and track repeated image decodes.
 function contador() {
   const C = window.CONTA = { pontos: 0, comandos: 0, quadros: 0, abertos: 0, reabertos: 0 }, P = CanvasRenderingContext2D.prototype, corte = new WeakMap(), vistos = new Set()
   const area = (c, x, y, w, h) => { const m = c.getTransform(), r = corte.get(c), X = x * m.a + m.e, Y = y * m.d + m.f, W = w * m.a, H = h * m.d, l = r ?? [[0, 0, c.canvas.width, c.canvas.height]]; let n = 0; for (const [a, b, v, k] of l) n += Math.max(0, Math.min(X + W, a + v) - Math.max(X, a)) * Math.max(0, Math.min(Y + H, b + k) - Math.max(Y, b)); C.pontos += n; C.comandos++ }
@@ -70,7 +74,7 @@ async function medir(p, t, servidor, cdp) {
   if (op.cpu !== '1') await cdp?.send('Emulation.setCPUThrottlingRate', { rate: +op.cpu })
   await p.goto(`${servidor.url}?depurar&semente=${semente}&arte=${op.arte}`)
   await p.waitForFunction('!comecar.disabled', null, { timeout: 90000 }); await p.click('#comecar'); await p.waitForFunction('window.jogo && window.pagina', null, { timeout: 90000 })
-  // Quadro a quadro, sem relógio: cada quadro do jogo vai à tela uma vez, e o número não depende da carga da máquina. --relogio joga no tempo de verdade.
+  // Step manually to show each game frame once regardless of load. Use --relogio for real time.
   await p.evaluate(async ({ sv, lista, relogio }) => {
     await som.ctx.suspend(); jogo.restaurar(sv); await pagina.garantirCenas(); await som.ctx.suspend(); if (!relogio) som.seguir = async () => {}
     const g = jogo, avancar = g.avancar.bind(g), atender = () => { for (let p; (p = g.pedido()) && p.tipo !== 'fim';) g.responder(p.tipo === 'salvar' ? true : p.botoes === 'ok' ? 'ok' : 'sim') }
@@ -100,7 +104,7 @@ async function medir(p, t, servidor, cdp) {
   if (op.relogio) await dormir(op.segundos * 1000); else await p.evaluate(([n, r]) => andar(n, r), [op.segundos * 24, +op.rato])
   const c1 = processador(meus), g1 = placa(), s = (performance.now() - t0) / 1000, m1 = await metricas()
   const r = await p.evaluate(() => ({ ...CONTA, saltos: M.saltos, longos: M.longos, pior: Math.round(M.pior), rafs: M.rafs, desenhar: M.desenhar, andou: jogo.estado().quadros - M.de, arte: pacote.arte, ...pacote.redesenho?.medidas() }))
-  mem = memoria(meus) // só no fim: o footprint para o processo enquanto conta, e o jogo engasgaria por causa da medida
+  mem = memoria(meus) // sample only at the end because footprint pauses the measured process and would cause stutter
   if (op.rastro && cdp) { const fimDoRastro = new Promise(ok => cdp.once('Tracing.tracingComplete', ok)); await cdp.send('Tracing.end'); await fimDoRastro }
   const nomes = new Map(rastro.filter(e => e.name === 'thread_name').map(e => [`${e.pid}/${e.tid}`, e.args.name])), somas = {}
   for (const e of rastro) if (e.ph === 'X' && /RunTask|GpuTask|DrawFrame|DrawAndSwap|SwapBuffers/.test(e.name)) { const k = `${nomes.get(`${e.pid}/${e.tid}`)}:${e.name.split('::').pop()}`; somas[k] ??= [0, 0]; somas[k][0]++; somas[k][1] += (e.tdur ?? e.dur ?? 0) / 1000 }
@@ -114,7 +118,7 @@ const pastas = op.pasta.split(',').map(p => resolve(p)), querem = op.cenas.split
 if (op.trechos && !existsSync(op.trechos)) writeFileSync(op.trechos, JSON.stringify(prontos))
 if (!+op.segundos) process.exit()
 let ocupa = null
-if (op.ocupa) { // outra coisa usando a placa: um desenho pesado em WebGL, noutro navegador
+if (op.ocupa) { // simulate competing GPU load with a heavy WebGL scene in another browser
   ocupa = await (await playwright('chromium')).newPage({ viewport: { width: 1280, height: 720 } })
   await ocupa.evaluate(() => {
     const c = document.body.appendChild(Object.assign(document.createElement('canvas'), { width: 1280, height: 720 })), g = c.getContext('webgl2'), p = g.createProgram()

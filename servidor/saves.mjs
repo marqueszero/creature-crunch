@@ -1,8 +1,8 @@
-// Guarda os saves de cada aparelho em `dados/saves/` (ou SAVES=pasta), para o jogo começado num abrir no outro. Só ouve nesta máquina:
-// quem fala com a rede de casa é o Caddy (`web/Caddyfile.exemplo`, caminho /saves).
-// Um aparelho só escreve os seus; dos outros ele lê. Assim nenhum save apaga o de ninguém.
-//   GET /saves?menos=APARELHO    lista, do mais novo ao mais velho, sem o estado do jogo
-//   GET | PUT | DELETE /saves/APARELHO/VAGA    vaga: auto, 1, 2, 3
+// Store saves by device in `dados/saves/` (override with SAVES) so players can resume on another device. Listen only on loopback.
+// Proxy /saves through Caddy on a private network. Each device writes its own slots and can read others
+// without overwriting them.
+//   GET /saves?menos=DEVICE    List newest first, excluding that device and omitting game state.
+//   GET | PUT | DELETE /saves/DEVICE/SLOT    Use a device ID and slot auto, 1, 2 or 3.
 import { createServer } from 'node:http'
 import { mkdirSync, readFileSync, readdirSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -12,7 +12,7 @@ const MAIOR = 200_000, MAIS_ARQUIVOS = 400
 mkdirSync(PASTA, { recursive: true })
 const arquivos = () => readdirSync(PASTA).filter(a => /^[a-z0-9]{8,24}\.(auto|[123])\.json$/.test(a))
 
-// O que chega vira texto na tela de outro aparelho: só entra o que tem a forma certa.
+// Validate the incoming structure before another device displays its contents.
 function valido(s) {
   return s && Number.isFinite(s.quando) && typeof s.cena === 'string' && s.cena.length < 60 && typeof s.nome === 'string' && s.nome.length < 30
     && typeof s.mini === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]*$/.test(s.mini) && s.estado && typeof s.estado === 'object'

@@ -1,4 +1,5 @@
-"""Miolo de vários cenários pelo mesmo caminho. Uso: cenarios.py PASTA --acaso N SEMENTE | pasta-da-cena …"""
+"""Process the centers of several backgrounds the same way.
+  cenarios.py DIR --acaso N SEED | scene-folder …"""
 import sys, os, glob, random, time
 import numpy as np
 from PIL import Image

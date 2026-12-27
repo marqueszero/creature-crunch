@@ -1,4 +1,5 @@
-"""1996 ao lado do novo nas duas beiras. Uso: lados_lado.py RAIZ PASTA_PROVAS SAIDA.png pasta   (em cima 1× esticado como nasceu, embaixo o novo; esquerda e direita da cena)"""
+"""Compare both scene edges with the stretched 1× original above the new version.
+  lados_lado.py ROOT PREVIEW_DIR OUTPUT.png folder"""
 import sys, json
 from PIL import Image
 from lados_ver import NOME, estados

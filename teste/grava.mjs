@@ -1,15 +1,20 @@
-// Grava um trecho da partida com o relógio parado: imagem 2880 × 2160 sem perda e o som em faixas separadas. Nada toca, nada é capturado da tela.
+// Render a playthrough segment offline with lossless 2880×2160 frames and separate audio tracks. No
+// playback or screen capture.
 //
-//   node teste/grava.mjs --de PONTO --ate PONTO --arte 1996|nova|ambas --sai PASTA
-//   node teste/grava.mjs --lista [texto]          cenas, cliques e falas da partida, com o quadro de cada um
+//   node teste/grava.mjs --de POINT --ate POINT --arte 1996|nova|ambas --sai DIR
+//   node teste/grava.mjs --lista [text]    List scenes, clicks and dialogue with frame numbers.
 //
-// PONTO: q4843 (quadro) · c12 (clique 12 da partida) · cena:Lab (primeira entrada) · cena:Lab#2 (segunda) · em qualquer um, +3.5s, -1s ou +12q.
-//        Em --ate vale também +5s (contado do --de).
-// Clique fora da partida: --clique "PONTO:x,y[,direito]" ou --clique "PONTO:Nome do ator[,direito]"; dali em diante os cliques gravados não valem.
-// --partida arq.json usa outra lista de cliques; LINGUA=en grava as vozes americanas; --prova confere a mistura com o web/som.js do jogo.
+// POINT accepts q4843 (frame), c12 (click 12), cena:Lab (first entry) or cena:Lab#2 (second). Append offsets
+// such as +3.5s, -1s or +12q. With --ate, +5s is relative to --de.
+// Override subsequent recorded clicks with --clique "POINT:x,y[,direito]" or --clique "POINT:actor
+// name[,direito]". direito selects right click.
+// Use --partida file.json for other clicks, LINGUA=en for US voices and --prova to
+// compare the mix with web/som.js.
 //
-// Sai: 1996.mkv e nova.mkv (H.264 sem perda, RGB, 24 q/s, mesmos quadros), vozes.wav, musica-efeitos.wav e mistura.wav (48 kHz, float, mono), trecho.json.
-// O motor anda uma vez só; as duas artes saem do mesmo plano. Quem desenha e mistura é teste/grava-tela.js. Quais clipes são fala: teste/falas.json.
+// Write 1996.mkv and nova.mkv (lossless H.264 RGB at 24 fps with matching frames), vozes.wav,
+// musica-efeitos.wav and mistura.wav (48 kHz mono float) and trecho.json.
+// Run the engine once and use one plan for both art sets. teste/grava-tela.js draws and mixes.
+// teste/falas.json identifies speech clips.
 import { spawn } from 'node:child_process'
 import { createReadStream, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
@@ -28,13 +33,13 @@ const morre = texto => { console.error(texto); process.exit(2) }
 const { semente = 1, fim, cliques } = op.partida ? JSON.parse(readFileSync(op.partida, 'utf8')) : json(import.meta.dirname, PARTIDA_1996)
 const pacote = abrirPacote(), falas = new Map(existsSync(join(import.meta.dirname, 'falas.json')) ? json(import.meta.dirname, 'falas.json').map(f => [f.caminho, f]) : [])
 if (!falas.size) morre('falta teste/falas.json: sem ele não se separa a voz do resto')
-// O clipe americano mora em som/en/, com o mesmo nome do daqui.
+// US clips use the same filenames in som/en/.
 const caminhoDo = (cena, arquivo) => (cena === null ? 'global/' : `cenas/${pacote.midia.cenas[cena].pasta}/`) + arquivo
 const falaDo = caminho => falas.get(caminho.replace('/som/en/', '/som/'))
 const ehVoz = caminho => caminho.includes('/som/en/') || !!falaDo(caminho)
 
-// ---------- a partida, andada uma vez ----------
-/** Anda do começo a `ate`, com os cliques dados, e chama `ver(jogo, q)` em cada quadro, antes do clique dele. */
+// ---------- one playthrough ----------
+/** Replay to `ate` (end) with the supplied clicks. Call `ver(jogo, q)` each frame before its click. */
 function andar(lista, ate, ver) {
   const jogo = criarJogo({ ...pacote, semente }), fila = [...lista]
   const atender = () => { for (let p; (p = jogo.pedido()) && p.tipo !== 'fim';) jogo.responder(p.tipo === 'salvar' ? true : p.botoes === 'ok' ? 'ok' : 'sim') }
@@ -55,7 +60,7 @@ function pontoDe(jogo, { ator, quadro }) {
   if (!pontos.length) morre(`«${ator}» não está ao alcance no quadro ${quadro}. Estão: ${[...vistos].join(', ')}`)
   return pontos[pontos.length >> 1]
 }
-const entradas = [] // [quadro, cena] a cada troca de cena da partida gravada
+const entradas = [] // record [frame, scene] at each scene change
 let entradasDe = null
 function cenasDaPartida() {
   if (entradasDe) return entradas
@@ -74,11 +79,11 @@ function ponto(texto, base) {
   return q
 }
 
-/** Os sons do trecho: começo, voltas, corte e curva de volume, em segundos do jogo. */
+/** List start, loops, cut and volume curve for each sound in game seconds. */
 function criarOuvido() {
   const vivos = new Map(), todos = []
   const nivel = (v, t) => { const f = v.fade; if (!f) return v.volume; const a = f.inicioMs / 1000, b = f.fimMs / 1000; return f.de + (f.para - f.de) * (b > a ? Math.min(1, Math.max(0, (t - a) / (b - a))) : 1) }
-  /** Fecha o pedaço de curva que valia até `t`. */
+  /** Close the curve segment in effect through t. */
   function curva(s, t) {
     const { v, desde } = s
     if (t <= desde) return
@@ -105,7 +110,7 @@ function criarOuvido() {
 }
 const duracoes = new Map()
 for (const [cena, m] of [[null, pacote.midia.global], ...Object.entries(pacote.midia.cenas)]) for (const c of Object.values(m.sons).flat()) if (c.arquivo) duracoes.set(caminhoDo(cena, c.arquivo), c.amostras / c.taxa)
-/** Quando o som acaba: na última volta, ou no quadro em que o roteiro o cortou. */
+/** End the sound after the last loop or on the frame where the script cuts it. */
 function acaba(s) {
   const natural = s.v.voltas ? s.inicio + duracoes.get(s.caminho) * s.v.voltas : Infinity
   return s.visto !== null && s.visto < natural - .001 ? s.visto : natural
@@ -122,7 +127,7 @@ if (op.lista) {
   process.exit()
 }
 
-// ---------- o plano ----------
+// ---------- render plan ----------
 if (!op.de || !op.ate || !op.sai) morre('uso: node teste/grava.mjs --de PONTO --ate PONTO --arte 1996|nova|ambas --sai PASTA   (ou --lista)')
 const artes = op.arte === 'ambas' ? ['1996', 'nova'] : ['1996', 'nova'].includes(op.arte) ? [op.arte] : morre('--arte é 1996, nova ou ambas')
 const de = ponto(op.de), ate = ponto(op.ate, de)
@@ -133,7 +138,7 @@ const meus = op.clique.map(texto => {
 }).sort((a, b) => a.quadro - b.quadro)
 const jogada = meus.length ? [...cliques.filter(c => c.quadro < meus[0].quadro), ...meus] : cliques
 const quadros = [], cenas = [], ouvido = criarOuvido()
-const sobra = QPS * 60 // anda mais um minuto só para saber como acaba o que ainda soa no fim do trecho
+const sobra = QPS * 60 // advance another minute only to find how sounds still playing at the end finish
 andar(jogada, ate + sobra, (j, q) => {
   ouvido.ver(j, q)
   if (q < de || q >= ate) return
@@ -149,7 +154,7 @@ for (const r of relato) if (r.quem !== undefined || r.faixa === 'vozes') {
   if (r.sai !== null && r.sai > t1 - t0 + .01) console.log(`AVISO: a fala «${r.texto}» é cortada no fim; termine em q${Math.ceil(de + r.sai * QPS) + 1}`)
 }
 
-// ---------- página de desenho e mistura ----------
+// ---------- rendering and mixing page ----------
 const sai = resolve(op.sai); mkdirSync(sai, { recursive: true })
 const TIPO = { '.js': 'text/javascript', '.json': 'application/json', '.webp': 'image/webp' }
 const plano = { L, A, QPS, TAXA, t0, t1, quadros, sons, midia: Object.fromEntries([...new Set(quadros.flatMap(([f, c]) => [f, ...c.map(x => x[0])]))].filter(Boolean).map(n => [n, { ...pacote.midia.cenas[n], sons: undefined, videos: undefined }])) }
@@ -180,7 +185,7 @@ const medidas = {}, comeco = Date.now(), n = await abrir(`http://127.0.0.1:${ser
 let codificador = null
 try {
   await n.ate('window.pronto', 20000)
-  // Som: vozes, música e efeitos, mistura; e a curva do limitador.
+  // Audio outputs include voices, music and effects, the mix and the limiter curve.
   const faixas = {}
   receber = async (c, b) => { faixas[c.slice(5)] = new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)) }
   Object.assign(medidas, await n.js('misturar()'))
@@ -190,14 +195,14 @@ try {
   if (!(pico(resto) < 1e-5)) throw new Error(`a soma das faixas não bate com a mistura: resto de ${medidas.restoSomaDb} dB`)
   if (op.prova) Object.assign(medidas, await n.js('provar()'))
   console.log(`som: ${(t.length / TAXA).toFixed(3)} s, ${JSON.stringify(medidas)}`)
-  // Imagem, uma arte por vez.
+  // Render one art set at a time.
   if (!op['so-som']) for (const arte of artes) {
     const alvo = join(sai, `${arte}.mkv`), meio = join(sai, `${arte}.parte.mkv`), desde = Date.now()
     codificador = spawn('ffmpeg', ['-nostdin', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${L}x${A}`, '-r', String(QPS), '-i', 'pipe:0', '-an', '-c:v', 'libx264rgb', '-qp', '0', '-preset', 'ultrafast', '-g', String(QPS), '-threads', '4', '-pix_fmt', 'rgb24', meio], { stdio: ['pipe', 'inherit', 'inherit'] })
     const acabou = new Promise((ok, erro) => codificador.on('exit', c => c ? erro(new Error(`ffmpeg saiu com ${c}`)) : ok())); acabou.catch(() => {}); codificador.stdin.on('error', () => {})
     let ultimo = null, feitos = 0
     const por = async b => { if (!codificador.stdin.write(b)) await Promise.race([new Promise(ok => codificador.stdin.once('drain', ok)), acabou.then(() => { throw new Error('ffmpeg fechou antes da hora') })]); feitos++ }
-    // /quadro/N: a imagem vale N vezes seguidas (desenho segurado não se transporta de novo)
+    // /quadro/N repeats one image N times to avoid transferring held frames again
     receber = async (c, b) => { if (b.length !== L * A * 4) throw new Error('quadro do tamanho errado'); ultimo = b; for (let k = +c.split('/')[2]; k > 0; k--) await por(ultimo) }
     await n.js(`filmar('${arte}')`)
     codificador.stdin.end(); await acabou; codificador = null

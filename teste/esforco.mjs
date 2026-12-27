@@ -1,7 +1,10 @@
-// Quanto a visita custa ao aparelho, por fase: tempo de processador, memória de cada processo do navegador (agora e no pico), rede, e o que o jogo pediu sem aviso.
-// O tempo de processador é o que o macOS conta por processo, então vale com a máquina cheia, quando telas por segundo e milissegundos de espera mentem.
-// Fases: capa pronta; capa parada 8 s; abertura 3 s; a sala, no trecho mais cheio dela, com os cliques da partida, `--segundos`.
-// Uso: node teste/esforco.mjs [--pasta .] [--sala Foyer] [--motor chromium|webkit] [--tela 1470x860@2] [--arte nova|1996|p|g] [--segundos 12] [--mbit 400] [--trechos arquivo do leve.mjs] [--json arquivo] [--partes]     PLACA=nao: Chrome sem placa
+// Measure device cost by phase. Track CPU time, current and peak memory per browser process, network traffic
+// and requests without advance notice.
+// Use macOS per-process CPU accounting because frame rates and wait times vary with system load.
+// Measure title readiness, 8 s idle there, 3 s of intro and --segundos of the busiest room segment with
+// playthrough clicks.
+//   node teste/esforco.mjs [--pasta .] [--sala Foyer] [--motor chromium|webkit] [--tela 1470x860@2] [--arte nova|1996|p|g] [--segundos 12] [--mbit 400] [--trechos file-from-leve.mjs] [--json file] [--partes]
+// PLACA=nao disables the GPU in Chrome.
 import { execFile, execFileSync } from 'node:child_process'
 import { appendFileSync } from 'node:fs'
 import { loadavg } from 'node:os'
@@ -15,7 +18,10 @@ const [width, height, deviceScaleFactor] = op.tela.split(/[x@]/).map(Number), { 
 const t = json(op.trechos).find(t => t.cena === op.sala), UN = { KB: 1e-3, MB: 1, GB: 1e3 }
 const lista = () => execFileSync('ps', ['-axo', 'pid=,ppid=,time=,command='], { encoding: 'utf8', maxBuffer: 1e8 }).split('\n').map(l => l.trim().match(/^(\d+)\s+(\d+)\s+([\d:.]+)\s+(.*)/)).filter(m => m && NOSSOS[op.motor].test(m[4]))
 const velhos = new Set(lista().map(m => m[1])), n = await playwright(op.motor), s = await servirRede({ pasta: resolve(op.pasta), mbit: +op.mbit, h2: true })
-/** Do Chrome, os processos deste navegador; os do WebKit nascem do launchd, então valem os que apareceram depois: não rodar dois WebKit ao mesmo tempo. */
+/**
+ * Count this Chrome instance's processes. WebKit helpers start via launchd, so count new ones and run one
+ * WebKit test at a time.
+ */
 const meus = () => {
   const l = lista().filter(m => !velhos.has(m[1])); if (op.motor === 'webkit') return l
   const nossos = new Set([`${process.pid}`]); for (let k = 0; k !== nossos.size;) { k = nossos.size; for (const m of l) if (nossos.has(m[2])) nossos.add(m[1]) }
@@ -23,7 +29,7 @@ const meus = () => {
 }
 const tipo = l => l.match(/WebKit\.(WebContent|GPU|Networking)/)?.[1] ?? l.match(/--type=([\w-]+)/)?.[1]?.replace('renderer', 'pagina').replace('gpu-process', 'placa') ?? 'navegador'
 const cpu = () => Object.fromEntries(meus().map(m => [`${tipo(m[4])}/${m[1]}`, m[3].split(':').reduce((a, b) => a * 60 + +b, 0)]))
-/** Sem parar este processo: é ele que serve o jogo, e o jogo pararia à espera da rede. */
+/** Keep this process running while sampling. It serves the game and pausing it would stall network requests. */
 const rodar = promisify(execFile)
 async function memoria() {
   const r = {}
@@ -39,7 +45,7 @@ let c0 = {}, b0 = 0, p; const fases = {}
 async function fase(nome) {
   const cAntes = cpu(), abertas = await p.evaluate(() => ({ novasMb: window.pacote?.redesenho?.medidas().mb, velhasMb: Math.round(CONTA.imagens), somMb: Math.round(CONTA.vivos) }))
   const c = cAntes, por = {}; for (const [k, v] of Object.entries(c)) { const g = k.split('/')[0]; por[g] = +((por[g] ?? 0) + v - (c0[k] ?? 0)).toFixed(2) }
-  const m = amostras.length ? amostras.sort((a, b) => soma(a) - soma(b))[amostras.length >> 1] : await memoria(); amostras = []; c0 = cpu() // a própria conta não entra
+  const m = amostras.length ? amostras.sort((a, b) => soma(a) - soma(b))[amostras.length >> 1] : await memoria(); amostras = []; c0 = cpu() // exclude the measurement process itself
   fases[nome] = { cpuS: +Object.values(por).reduce((a, b) => a + b, 0).toFixed(2), por, memMb: Object.values(m).reduce((a, b) => a + b.mb, 0), picoMb: Object.values(m).reduce((a, b) => a + b.pico, 0), mem: Object.fromEntries(Object.entries(m).filter(([, v]) => v.mb > 25).map(([k, v]) => [k, op.partes ? v : v.mb])), baixouMb: +((s.bytes - b0) / 1e6).toFixed(1), abertas }; b0 = s.bytes
 }
 try {
@@ -59,7 +65,7 @@ try {
     som.acertar(g.tempoMs()); const M = window.M = { de: g.estado().quadros, esperou: 0, parou: 0 }
     let antes = performance.now(); const olhar = () => { const t = performance.now(); if (!pagina.quadroNaTela()) M.esperou += t - antes; if (som.ctx.state !== 'running') M.parou += t - antes; antes = t; requestAnimationFrame(olhar) }; requestAnimationFrame(olhar)
   }, { sv: t.sv, lista: cliques.filter(c => c.quadro >= t.de) })
-  // A memória oscila com o que o navegador ainda não devolveu: vale a do meio de cinco amostras, na segunda metade.
+  // Memory varies with pending browser releases. Use the median of five samples in the second half.
   await dormir(op.segundos * 500); for (let k = 0; k < 5; k++) { await dormir(op.segundos * 100); amostras.push(await memoria()) }
   await fase('sala')
   const r = await p.evaluate(() => ({ webgl: pagina.pincel?.gl ?? false, andou: jogo.estado().quadros - M.de, semQuadroMs: Math.round(M.esperou), paradoMs: Math.round(M.parou), cena: jogo.cenas().atual, arte: pacote.arte, ...pacote.redesenho?.medidas(), sons: CONTA.sons, somAbertoMb: Math.round(CONTA.somMb), somVivoMb: Math.round(CONTA.vivos) }))

@@ -1,5 +1,8 @@
-"""A sala larga pronta (3840×2160) com os objetos, como a página vai mostrar. Objeto novo: peça continuada (pronto/) → pacote do ampliador → desenho de 1996 só esticado.
-Só a peça continuada passa da borda do palco; as outras são cortadas em 0 e 640. Uso: lados_prova.py RAIZ SAIDA pasta[:desenho,desenho] …   → SAIDA/largo-<pasta>.png"""
+"""Preview the finished wide room at 3840×2160 with objects as the browser will show them. Prefer extended
+sprites in pronto/, then the upscaled package, then stretched originals.
+Only extended sprites cross the stage edge. Clip the others at 0 and 640.
+  lados_prova.py ROOT OUTPUT folder[:drawing,drawing] …
+Write OUTPUT/largo-<folder>.png."""
 import sys, os, io, json
 import numpy as np
 from PIL import Image
@@ -19,7 +22,7 @@ def objeto(R, c, n, i):
 def um(a):
     R, sai, s, E = a; n, _, m = s.partition(':'); m = [int(v) for v in m.split(',') if v]; c = NOME[n]; E = sorted(E, key=lambda e: -e[0]); cam = next((e[2] for e in E if all([c, q] in e[2] for q in m)), E[0][2])
     o = Image.open(f'{R}/pronto/{n}/largo-g.webp').convert('RGBA'); f = f'{FUNDOS}/{n}/fundo-g.webp'
-    if os.path.exists(f): o.paste(Image.open(f).convert('RGBA'), (P0, 0))            # o centro do jogo é o fundo consertado, por cima do largo
+    if os.path.exists(f): o.paste(Image.open(f).convert('RGBA'), (P0, 0))            # overlay the corrected game background on the wide image in the center
     for d, i in cam:
         im, x, y, livre = objeto(R, d, n, i) if d == c else (*[(z.resize((round(z.width * 4.5), round(z.height * 4.5)), 3), round(q * 4.5), round(w * 4.5)) for z, q, w in [desenho(d, i)]][0], False); x += X0; a, b = (0, 3840) if livre else (P0, P1)
         e, t = max(a - x, 0), max(-y, 0); im = im.crop((e, t, min(im.width, b - x), min(im.height, 2160 - y)))

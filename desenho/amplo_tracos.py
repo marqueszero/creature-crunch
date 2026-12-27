@@ -1,7 +1,10 @@
-"""Peças pequenas desenhadas de novo, à mão (23/12/2026): onde o ampliador derreteu bocas e corpos miúdos.
-Onde 1996 só tem um borrão de poucos pontos, vale a intenção do animador, não o ponto: a mesma pose, a mesma expressão e o mesmo tamanho, com forma de boca, mão e roupa de verdade.
-Cada cena tem o seu arquivo em tracos/<pasta da cena>.py, com D = {desenho: nova(…) ou por_cima(…)}. Tudo em pontos do palco (o que o disco diz em midia.json), para as peças da mesma pose combinarem.
-Quem chama é o fim do `retoca` do amplo_mao.py, com refaz(cena, desenho, u, o), por último."""
+"""Hand redraws of small sprites with distorted mouths and bodies (23 Dec 2026).
+Where the original is only a few blurred pixels, preserve the animator's pose, expression and scale while
+giving mouths, hands and clothing clear shapes.
+Each scene has tracos/<scene folder>.py with D mapping drawing IDs to nova(…) (replace) or por_cima(…)
+(overlay). Use stage coordinates from midia.json to align pieces of the same pose.
+amplo_mao.py calls refaz(scene, drawing, u, o) last in retoca (retouch).
+For example, Hall 1 drawings 427+426+420+419+418 overlap in the stage crop (385, 295)–(425, 335)."""
 import importlib.util, functools, os
 import numpy as np
 from recorta import MIDIA
@@ -9,7 +12,7 @@ from amplo_consertos import PELE, OLHO, elipse, forma
 from amplo_nariz import risca as _risca
 from amplo_olhos import solta, pinta
 from amplo_carta import carta, aumenta
-def risca(t, P, g): _risca(t, np.asarray(P, float) - t.o, g)          # a de lá conta do canto da peça
+def risca(t, P, g): _risca(t, np.asarray(P, float) - t.o, g)          # that function measures from the sprite corner
 PRETO, ESCURO, LINGUA, DENTE, AZUL, CALCAO = (0, 0, 0), (104, 16, 58), (236, 84, 190), (250, 250, 240), (98, 168, 248), (0, 0, 120)
 
 def reta(*P): return np.array(P, float)
@@ -26,12 +29,15 @@ def _faz(limpa, cheio, tr):
         for P, g in tr: risca(t, P, g)
         return t.u.astype(np.float32)
     return f
-def nova(cheio, tr): return _faz(None, cheio, tr)                      # a peça inteira de novo: cheio = [(forma, cor)], do fundo para a frente; tr = [(curva, grossura)]
-def por_cima(cheio=(), tr=(), limpa=()): return _faz(limpa, cheio, tr)  # só um pedaço; limpa = formas que ficam transparentes antes
+def nova(cheio, tr): return _faz(None, cheio, tr)                      # redraw the whole sprite. cheio lists (shape, color) fills back to front and tr lists (curve, width) strokes.
+def por_cima(cheio=(), tr=(), limpa=()): return _faz(limpa, cheio, tr)  # redraw part of the sprite after clearing the shapes in limpa
 
 def boca(perfil, queixo, volta, dentro=None, cor=ESCURO, lingua=None, dentes=(), extra=(), beira=(), g=.72, gi=.55, gd=.38, vao=()):
-    """Boca de lado. perfil = do nariz à ponta do lábio de cima; queixo = da ponta do lábio de baixo, pela frente do queixo, até o pescoço; volta = o lado de dentro, sem linha, por onde a pele emenda no rosto.
-    dentro = contorno da boca aberta (cor = o fundo); lingua = forma, cortada pela boca; dentes = riscos entre os dentes; extra = [(forma, cor)]; beira = [(curva, grossura)] a mais (linha da boca, prega). vao = curva do lábio de cima ao de baixo por onde o rosto acaba, na boca aberta de lado (a mesma que fecha o `dentro`), para a pele não sobrar na frente."""
+    """Profile mouth. perfil goes from nose to upper lip tip. queixo follows the chin from lower lip tip to
+    neck. volta joins the skin to the face without a stroke.
+    dentro outlines the open mouth with background cor. lingua is the tongue clipped to it. dentes separates
+    teeth. extra adds (shape, color) fills and beira adds (curve, width) strokes for lips and creases. vao
+    runs between lip tips to close dentro and trim excess skin from the open profile."""
     A, B = liso(*perfil), liso(*queixo); C = [(junta(A, liso(*vao) if len(vao) else (), B, volta), PELE), *extra]; T = [(A, g), (B, g)]
     def f(u, canto):
         from amplo_mao import Tela
@@ -52,17 +58,17 @@ def _cena(c):
     if not os.path.exists(p): return {}
     s = importlib.util.spec_from_file_location('tracos_' + MIDIA['cenas'][c]['pasta'].replace('-', '_'), p); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
     from amplo_folhas import unicos
-    N, U = MIDIA['cenas'][c]['desenhos'], unicos(c); R = {}      # desenho repetido na cena: o pacote guarda um só, então o risco vale para o que foi guardado, no lugar dele
+    N, U = MIDIA['cenas'][c]['desenhos'], unicos(c); R = {}      # duplicates share one stored drawing. Apply strokes at that drawing's position.
     for i, f in m.D.items(): k = U[i]; dx, dy = N[i][5] - N[k][5], N[i][6] - N[k][6]; R[k] = f if k == i else (lambda u, canto, f=f, dx=dx, dy=dy: f(u, (canto[0] + dx, canto[1] + dy)))
     return R
 
 def igual(cena, i):
-    """A mesma peça, ponto a ponto, já desenhada em outra cena."""
+    """Identical sprite already drawn in another scene."""
     d = MIDIA['cenas'][cena]['desenhos'][i]; return lambda u, canto: _cena(cena)[i](u, (d[5], d[6]))
 
 BORDA = 3
 def borda(c, i):
-    """Quantos pontos a peça redesenhada pode passar da caixa de 1996 de cada lado (dentro da folga de 4)."""
+    """How far each side of a redraw may extend beyond the original box within the 4-point margin."""
     return BORDA if i in _cena(c) else 0
 
 def refaz(c, i, u, o):

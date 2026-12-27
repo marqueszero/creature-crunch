@@ -1,4 +1,5 @@
-"""Prova do verificador: corta de propósito uma linha no meio e vê se ele acusa. Uso: prova_corte.py N SEMENTE"""
+"""Test detection by deliberately cutting a line in the middle.
+  prova_corte.py N SEED"""
 import sys, os, random
 import numpy as np
 from multiprocessing import Pool

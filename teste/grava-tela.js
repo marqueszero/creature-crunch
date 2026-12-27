@@ -1,12 +1,13 @@
-// A metade de teste/grava.mjs que roda no Chromium sem janela: desenha os quadros do plano e mistura o som em OfflineAudioContext.
-// Pinta como o web/principal.js e soma como o web/som.js, sem usar a página do jogo. Nunca abre um AudioContext: não há como fazer barulho.
+// Headless Chromium side of teste/grava.mjs. Render planned frames and mix in OfflineAudioContext.
+// Match web/principal.js and web/som.js without loading the game page. Never open a live AudioContext, so
+// rendering stays silent.
 const plano = await (await fetch('/plano')).json(), { L, A, QPS, TAXA, t0, t1, quadros, midia } = plano
 const bruto = async nome => { const r = await fetch(nome.split('/').map(encodeURIComponent).join('/')); if (!r.ok) throw new Error(`${nome}: ${r.status}`); return r.arrayBuffer() }
 const mandar = async (onde, dados) => { const r = await fetch(onde, { method: 'POST', body: dados }); if (!r.ok) throw new Error(await r.text()) }
 
-// ---------- som ----------
-const ANTES = 2, ATRASO = Math.round(.006 * TAXA) // 2 s de embalo para o limitador; ele devolve o som 6 ms depois
-const abertos = new Map(), decodificador = new OfflineAudioContext(1, 1, 22050) // na taxa do disco, como o jogo
+// ---------- audio ----------
+const ANTES = 2, ATRASO = Math.round(.006 * TAXA) // warm up the limiter for 2 s and account for its 6 ms delay
+const abertos = new Map(), decodificador = new OfflineAudioContext(1, 1, 22050) // use the disc sample rate as in the game
 const abrirSom = c => { if (!abertos.has(c)) abertos.set(c, bruto('/pacote/' + c).then(b => decodificador.decodeAudioData(b))); return abertos.get(c) }
 function limitador(ctx) { const c = ctx.createDynamicsCompressor(); Object.entries({ threshold: -4, knee: 0, ratio: 20, attack: .002, release: .12 }).forEach(([k, v]) => { c[k].value = v }); return c }
 
@@ -19,7 +20,7 @@ window.misturar = async () => {
     const b = buffers.get(s.caminho), fonte = ctx.createBufferSource(), g = ctx.createGain(), comeca = Math.max(s.inicio - zero, 0), passou = Math.max(0, zero - s.inicio)
     fonte.buffer = b; fonte.loop = s.voltas !== 1; fonte.connect(g).connect(barra[s.voz ? 0 : 1])
     if (s.fim !== null && s.fim - zero <= comeca) continue
-    // Curva de volume; o que passou antes do zero vira o valor de partida.
+    // Build the volume curve, using events before time zero to set the initial value.
     let anterior = null
     for (const [tipo, t, v] of s.ganho) {
       const x = t - zero
@@ -31,8 +32,9 @@ window.misturar = async () => {
     }
     fonte.start(comeca, passou % b.duration); if (s.fim !== null) fonte.stop(s.fim - zero)
   }
-  // O limitador aplica o mesmo ganho aos dois canais e se guia pelo mais alto. Num vai a mistura; no outro, um fio constante e baixíssimo,
-  // que sai valendo o ganho do instante. Com ele cada faixa recebe o que a mistura recebeu, e a soma das duas é a mistura.
+  // The limiter applies the louder channel's gain to both. Feed the mix into one channel and a very quiet
+  // constant into the other to recover instantaneous gain. Apply it to each stem so
+  // their sum matches the mix.
   const FIO = 1e-4, fio = ctx.createConstantSource(); fio.offset.value = FIO; fio.start()
   const par = ctx.createChannelMerger(2), volta = ctx.createChannelSplitter(2), junta = ctx.createChannelMerger(5), teto = limitador(ctx)
   tudo.connect(par, 0, 0); fio.connect(par, 0, 1); par.connect(teto).connect(volta)
@@ -49,9 +51,11 @@ window.misturar = async () => {
   return { limitadorSeguraDb: +(20 * Math.log10(menor / maior)).toFixed(2), picoAntesDoLimitador: +estouro.toFixed(3) }
 }
 
-/** Toca o mesmo trecho pelo web/som.js do jogo, num contexto fora do tempo real que se faz passar pela placa, e compara com a nossa mistura.
- *  Duas vezes: como ele é, e com a folga de 40 ms aumentada para 60. Som pedido no meio de um quadro chega ao jogo uns 2 ms depois da hora e entra
- *  meia amostra torto; aqui entra na hora. Com a folga maior o jogo também entra na hora, e o que sobrar de diferença é erro nosso. */
+/**
+ * Compare this mix with web/som.js playing the same segment through an offline audio device. Run once with the
+ * normal 40 ms margin and again at 60 ms. Mid-frame requests reach the game about 2 ms late, giving a
+ * half-sample offset. The larger margin lets both start on time so remaining differences reveal mixing errors.
+ */
 window.provar = async () => {
   const passos = await (await fetch('/prova')).json(), zero = passos[0][0] / 1000, N = window.mistura.length, codigo = await (await fetch('/web/som.js')).text(), saida = {}
   const buffers = new Map(); await Promise.all([...new Set(passos.flatMap(p => p[1].map(v => v.caminho)))].map(async c => buffers.set(c, await abrirSom(c))))
@@ -73,9 +77,9 @@ window.provar = async () => {
   return saida
 }
 
-// ---------- imagem ----------
+// ---------- image ----------
 const palco = new OffscreenCanvas(L, A), tela = palco.getContext('2d', { alpha: false, willReadFrequently: true })
-const pequeno = new OffscreenCanvas(3200, 2400), antiga = pequeno.getContext('2d', { alpha: false }) // 1996: 5× inteiro e depois reduz, como a página
+const pequeno = new OffscreenCanvas(3200, 2400), antiga = pequeno.getContext('2d', { alpha: false }) // for 1996 art, render at integer 5× then reduce as on the page
 const ajuste = { colorSpaceConversion: 'none' }
 
 window.filmar = async arte => {
@@ -88,7 +92,7 @@ window.filmar = async arte => {
     const raiz = `/pacote/cenas/${m.pasta}/`, abre = async n => createImageBitmap(new Blob([await bruto(raiz + n)]), { ...ajuste, premultiplyAlpha: 'premultiply' })
     const [fundo, folhas] = await Promise.all([m.fundo && abre(m.fundo), Promise.all(m.folhas.map(abre))]); return { fundo, folhas }
   }
-  /** As imagens de um quadro redesenhado, de trás para a frente. */
+  /** Images in a redrawn frame, back to front. */
   const pecas = async ([fundo, camadas], n) => {
     const pega = (chave, abre) => { const i = imagens.get(chave) ?? { p: abre() }; i.uso = n; imagens.set(chave, i); return i.p }
     const f = fundo && await vista(fundo), saida = f?.fundo ? [pega(`${fundo}/fundo`, async () => createImageBitmap(new Blob([await bruto(f.fundo)]), ajuste)).then(i => [i, 0, 0])] : []
@@ -99,12 +103,12 @@ window.filmar = async arte => {
     }
     return Promise.all(saida)
   }
-  // Quadros iguais seguidos viram um só, com a conta de quantas vezes vale.
+  // Fold identical consecutive frames into one with a repeat count.
   const grupos = []; for (const q of quadros) { const k = JSON.stringify(q); grupos.at(-1)?.k === k ? grupos.at(-1).vezes++ : grupos.push({ k, q, vezes: 1 }) }
   for (let n = 0; n < grupos.length; n++) {
     const { q, vezes } = grupos[n]
     if (nova) {
-      for (const g of grupos.slice(n + 1, n + 5)) pecas(g.q, n).catch(() => {}) // vai abrindo as próximas; o erro aparece na vez delas
+      for (const g of grupos.slice(n + 1, n + 5)) pecas(g.q, n).catch(() => {}) // start decoding ahead and surface errors when each image is needed
       const coisas = await pecas(q, n)
       tela.fillStyle = '#000'; tela.fillRect(0, 0, L, A); for (const [i, x, y] of coisas) tela.drawImage(i, x, y)
       for (const [chave, i] of imagens) if (i.uso < n - 24) { imagens.delete(chave); i.p.then(b => b.close(), () => {}) }

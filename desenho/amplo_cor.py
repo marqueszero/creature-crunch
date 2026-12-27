@@ -1,6 +1,10 @@
-"""Cor trocada ou rajada: cada área que em 1996 é de uma cor só, e o que o desenho novo tem ali (nariz quase preto que virou rabisco, tampa que clareou, branco de olho rosado).
-Uso: [CC_JUNTOS=3] amplo_cor.py PACOTE SAIDA [Cena …]      → SAIDA/<pasta>.jpg (1996 | novo, do pior para o melhor) e uma linha por cor: cor de 1996 → cor de agora, em quantos desenhos, quais. As 35 cenas levam cerca de 1 minuto.
-Só conta área de 4 pontos ou mais fora do contorno. «troca» = a cor do meio da área mudou mais de 12; «rajada» = um quinto da área ou mais está longe da cor (mais de 12)."""
+"""Find streaks or color changes in originally flat areas (a nearly black nose with scratches, a
+lighter lid, pink eye whites).
+  [CC_JUNTOS=3] amplo_cor.py PACKAGE OUTPUT [Scene …]
+OUTPUT/<folder>.jpg compares original and new, worst first. Each output line gives old and new colors, count
+and drawing IDs. All 35 scenes take about 1 minute.
+Count only areas of at least 4 points excluding outlines. troca means the center color shifted by more than
+12. rajada means at least a fifth of the area differs by more than 12."""
 import sys, os, multiprocessing as mp
 import numpy as np
 from PIL import Image, ImageDraw
@@ -11,7 +15,7 @@ from amplo_some import abre, alinha, recorte, P
 from pacote4k import peca
 from recorta import MIDIA
 
-N = int(os.environ.get('CC_MIUDO', 3))      # CC_MIUDO=2: também a área de 2 × 2 pontos (branco de olho, dente); aí há mais alarme falso, na beira do traço
+N = int(os.environ.get('CC_MIUDO', 3))      # CC_MIUDO=2 includes 2×2 areas such as eye whites and teeth, with more false positives at stroke edges
 
 def um(t):
     pac, c, L = t; a = abre(pac, c); S = []

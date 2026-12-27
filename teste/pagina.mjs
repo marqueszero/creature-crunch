@@ -1,6 +1,6 @@
-// A partida de partida-1996.json dentro da página, com mouse de verdade num Chromium de verdade: rotina, imagem e memória.
-// O relógio fica parado e o teste anda os quadros, então são ~40 s em vez de 27 min.
-// Uso: node teste/pagina.mjs [endereço] [pasta das fotos]
+// Replay partida-1996.json with mouse input in Chromium. Check routines, rendering and memory.
+// Step frames manually with the clock paused to finish in about 40 s instead of 27 min.
+//   node teste/pagina.mjs [URL] [screenshot directory]
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { abrir } from './navegador.mjs'

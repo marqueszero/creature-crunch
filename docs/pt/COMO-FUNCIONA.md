@@ -9,7 +9,7 @@ disco de 1996 ──► conversor/ ──► pacote (imagens, som, roteiro) ─�
                                                                        └─► teste/ (partidas automáticas)
 ```
 
-Os nomes das pastas e os comentários do código estão em português.
+Os comentários do código estão em inglês. Os nomes das pastas, funções e variáveis estão em português.
 
 ## O disco
 

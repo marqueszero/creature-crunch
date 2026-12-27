@@ -1,5 +1,8 @@
-"""Rosto miúdo do Wesley de perfil, refeito em linha limpa: o mesmo nariz e a mesma boca em todos os quadros da pose, no lugar dos pontos escuros de 1996 de cada um. Quem chama é o amplo_mao.py.
-Cada quadro tem 7 pontos, em pontos de 1996 no canto do desenho: A = onde o contorno sai de baixo do olho; O = logo abaixo do olho, em cima do nariz; N = meio do nariz; B = onde o contorno chega à boca; L = ponta do lábio; Z = começo do ziguezague; F = fim da boca."""
+"""Redraw Wesley's small profile with clean lines. Anchor the same nose and mouth to each frame's original dark
+pixels throughout the pose. Called by amplo_mao.py.
+Use 7 anchors per frame in 1996 points from the drawing corner. A starts the outline under the eye. O sits
+just below the eye above the nose. N is the nose center. B meets the mouth. L is the lip tip, Z the start of
+the zigzag and F the mouth endpoint."""
 import numpy as np
 
 H2 = {301: [(12.0, 34.7), (14.2, 34.7), (14.4, 36.4), (12.4, 38.8), (9.4, 39.6), (17.9, 40.0), (23.3, 41.2)],
@@ -35,19 +38,19 @@ H2 = {301: [(12.0, 34.7), (14.2, 34.7), (14.4, 36.4), (12.4, 38.8), (9.4, 39.6),
       347: [(8.2, 38.4), (10.6, 38.9), (11.3, 40.2), (9.5, 43.7), (7.2, 44.4), (16.1, 44.2), (21.3, 44.8)]}
 
 def risca(t, P, g):
-    """Traço de beira macia, pela distância de cada ponto ampliado à linha."""
+    """Soften edges using each upscaled pixel's distance to the stroke."""
     from amplo_mao import E, M
     P = (np.asarray(P, float) + M) * E - .5; h, w = t.u.shape[:2]; r = g * E / 2; y0, x0 = np.maximum(np.floor(P.min(0)[::-1] - r - 2).astype(int), 0); y1, x1 = np.minimum(np.ceil(P.max(0)[::-1] + r + 3).astype(int), (h, w)); Y, X = np.mgrid[y0:y1, x0:x1].astype(float); d = np.full(Y.shape, 1e9)
     for a, b in zip(P, P[1:]): v = b - a; k = np.clip(((X - a[0]) * v[0] + (Y - a[1]) * v[1]) / max(v @ v, 1e-9), 0, 1); d = np.minimum(d, np.hypot(X - a[0] - k * v[0], Y - a[1] - k * v[1]))
     m = np.clip(r - d + .5, 0, 1)[..., None]; s = np.s_[y0:y1, x0:x1]; t.u[s] = t.u[s] * (1 - m) + np.array([0, 0, 0, 1], np.float32) * m
 
 def vaza(t, P):
-    """Fora do rosto: fica transparente."""
+    """Clear everything outside the face."""
     from PIL import Image, ImageDraw
     im = Image.new('L', t.t); ImageDraw.Draw(im).polygon(t._p(P), 255); t.u = t.u * (1 - np.asarray(im.reduce(4), np.float32)[..., None] / 255)
 
 def perfil(P, meia=(1.65, 1.0), gro=(.84, .66, .72), lado=1, solto=None):
-    """lado = 1: olha para a esquerda; −1: para a direita. gro = grossura do contorno, do nariz e da boca."""
+    """lado sets direction (1 left, −1 right). gro gives stroke widths for the outline, nose and mouth."""
     A, O, N, B, L, Z, F = (np.array(p, float) for p in P); w = lambda x, y: np.array([x * lado, y], float)
     def f(u, o):
         from amplo_mao import Tela, curva, PELE
@@ -60,20 +63,22 @@ def perfil(P, meia=(1.65, 1.0), gro=(.84, .66, .72), lado=1, solto=None):
         risca(t, beira, gro[0]); risca(t, N + np.c_[meia[0] * np.cos(a) * lado, meia[1] * np.sin(a)] @ R, gro[1]); risca(t, labio, gro[2]); risca(t, v, gro[2]); return t.u.astype(np.float32)
     return f
 
-# Laboratório: o 102 é o molde e a cabeça só anda; (olho, queixo) = quanto cada metade do rosto andou, medido no ampliado
+# Lab. The head only moves relative to template 102. (olho, queixo) measures eye and chin offsets for each
+# half on the upscale.
 LAB = [(38.6, 52), (36.5, 52.2), (34.9, 54.3), (36.2, 56.9), (40.2, 56.2), (30.6, 59.2), (25.6, 60.9)]
 ANDA = {102: (0, 0, 0, 0), 104: (3.26, -.58, 2.91, -.32), 105: (.46, -.8, .49, -.57), 106: (-.11, -.15, .21, -.19), 107: (10.1, -1.05, 10.52, -1.15), 108: (13.95, -.98, 13.74, -1.01), 109: (18.77, -.63, 18.69, -.5), 110: (17.39, -.44, 17.62, -.43),
         111: (18.19, -.29, 18.31, -.29), 112: (18.13, -.42, 17.83, -.25), 113: (14.79, -.65, 14.22, -.27), 550: (9.15, .87, 9.04, 1.1)}
-SOLTO = {550: [(47.2, 53.4), (50.6, 53.4), (50.6, 56.4), (47.2, 56.4)], 318: [(12.8, 48.4), (14.4, 48.8), (14.4, 50), (12.8, 50)]}      # cisco fora do rosto
+SOLTO = {550: [(47.2, 53.4), (50.6, 53.4), (50.6, 56.4), (47.2, 56.4)], 318: [(12.8, 48.4), (14.4, 48.8), (14.4, 50), (12.8, 50)]}      # speck outside the face
 def lab(a): return [(x + a[k], y + a[k + 1]) for (x, y), k in zip(LAB, (0, 0, 0, 2, 2, 2, 2))]
 
-# Quarto, quase de costas: K = fim da testa no contorno, E = quina do olho, N = meio do nariz (só a ponta, saindo do contorno, com a prega de baixo), L = ponta do lábio
+# Bedroom, almost facing away. K ends the forehead outline, E marks the eye corner, N the center of the
+# protruding nose tip with a crease underneath and L the lip tip.
 QUARTO = {314: [(14.6, 55.1), (15.7, 56), (16.5, 57.9), (14.3, 60.4)], 315: [(15.2, 52), (16.3, 53), (16.8, 55.5), (14.5, 57.2)], 316: [(15.2, 49.7), (16.2, 50.8), (16.9, 53.2), (15.4, 55.9)], 317: [(14.5, 47.9), (15.5, 49.2), (15.9, 51.8), (13.9, 54.8)],
           318: [(14.8, 47.8), (15.5, 49.2), (15.8, 51.8), (14.2, 54.3)], 319: [(13.1, 46.7), (14.3, 48.4), (14.8, 51.1), (13.2, 53.2)], 320: [(10.9, 44.7), (13.2, 48.3), (14.2, 50.7), (12.1, 53.1)], 321: [(11.2, 45.6), (12.6, 47.7), (14.1, 50.7), (11.9, 53.1)],
           322: [(10.2, 46), (11.4, 47.8), (12.3, 49.9), (10.2, 51.7)], 323: [(11.2, 45.2), (12.4, 46.8), (12.9, 49.3), (11.2, 51.3)], 324: [(10.5, 44.4), (12.6, 45.9), (13.5, 48.6), (12.1, 50.6)], 325: [(10.9, 42.9), (12.9, 44.6), (13.7, 47.3), (12.2, 49.4)],
           326: [(9.6, 41.7), (12, 43.6), (12.8, 46.5), (11.1, 48.3)], 327: [(10.1, 40.9), (12, 43.2), (12.9, 46.5), (11, 48.2)], 328: [(10.6, 41.2), (12, 43), (12.6, 46.2), (10.6, 47.9)], 329: [(9.2, 41.8), (10.4, 43.3), (11, 46.2), (8.3, 48.3)],
           330: [(8.5, 41.8), (9.5, 43.2), (10.1, 45.7), (7.4, 47.5)], 331: [(4.3, 39.7), (5.7, 41.8), (6.4, 44.4), (4.1, 46.1)], 332: [(5, 39.3), (5.8, 41), (6.2, 43.3), (4.1, 45.2)]}
-# por onde passa a beira de baixo e da esquerda do olho, da direita para a esquerda: dali para cima nada se apaga
+# trace the lower and left eye edge from right to left. Preserve everything above it.
 TETO = {314: [(20.9, 60.2), (18.4, 59.3), (17.4, 58), (17.2, 56.5)], 315: [(21.5, 57.9), (19.3, 56.3), (18.2, 54.9), (17.4, 53.7)], 316: [(21.3, 55.8), (18.9, 54.5), (17.8, 53), (17.5, 51.5)], 317: [(20.5, 54.8), (18.4, 53.6), (17.1, 51.8), (16.5, 50.4)], 318: [(21, 54.5), (18.3, 53.4), (17, 51.8), (16.7, 50.3)],
         319: [(19.6, 53.2), (17.2, 51.8), (15.9, 50.6), (15.2, 49.6)], 320: [(17.5, 52.2), (14.9, 50.7)], 321: [(17.3, 52.4), (15.2, 50.9)], 322: [(16.3, 51.7), (13.9, 50.8), (12.6, 49)], 323: [(17.5, 52.2), (15.4, 52), (13.9, 50.8), (13.2, 48.6)],
         324: [(16.2, 50.5), (14, 48.9), (12.9, 46.9)], 325: [(16.3, 48.6), (13.7, 48)], 326: [(15.3, 47.5), (13.4, 46.9), (12.7, 46)], 327: [(15.1, 47.4), (13.5, 46.9), (12.3, 45.8)], 328: [(14.5, 47.1), (13, 46.7), (12.2, 45.6)],
@@ -86,11 +91,11 @@ def costas(P, teto, solto=None, gro=(.84, .66, .72)):
         t = Tela(u, (0, 0)); B = L + w(2.3, 1.75); beira = curva([K, E, N + w(-1.15, -.35), N + w(-1.1, .5), N + w(-.35, 1.15), B]); v1 = L + w(3.4, 2.6)
         if solto: vaza(t, solto)
         vaza(t, [*beira, L, L + w(-.4, -.9), N + w(-3, 0), K + w(-.2, .5)])
-        im = Image.new('L', t.t); ImageDraw.Draw(im).polygon(t._p([*beira[16:66], N + w(2.2, 1), N + w(2.2, -1.5), E + w(1.5, -.2)]), 255); m = np.asarray(im.reduce(4), np.float32)[..., None] / 255; t.u = t.u + (1 - t.u[..., 3:]) * m * np.array([*(c / 255 for c in PELE), 1], np.float32)      # vão que era fora do rosto
+        im = Image.new('L', t.t); ImageDraw.Draw(im).polygon(t._p([*beira[16:66], N + w(2.2, 1), N + w(2.2, -1.5), E + w(1.5, -.2)]), 255); m = np.asarray(im.reduce(4), np.float32)[..., None] / 255; t.u = t.u + (1 - t.u[..., 3:]) * m * np.array([*(c / 255 for c in PELE), 1], np.float32)      # gap outside the original face
         t.cor([*beira[16:], L + w(1, .5), L + w(2.5, 3.4), L + w(3.3, 5), L + w(9, 5), L + w(9, 1), *teto], PELE)
         risca(t, beira, gro[0]); risca(t, [N + w(-.6, 1.05), N + w(.15, .9)], gro[1]); risca(t, [L, v1], gro[2]); risca(t, [v1, L + w(3.95, 1.1), L + w(5.1, 2.1), L + w(6.4, 2.75)], gro[2]); return t.u.astype(np.float32)
     return f
 
-GROSSO = (.95, .72, .8)      # quadros em que o resto do contorno é mais grosso
+GROSSO = (.95, .72, .8)      # frames with thicker surrounding outlines
 H2 = {i: perfil(P, gro=GROSSO) if i in (337, 338, 339, 343, 347) else perfil(P) for i, P in H2.items()}
-FEITOS = {**{('Hall 2', i): f for i, f in H2.items()}, **{('Hall 3', i + 62): f for i, f in H2.items() if i >= 337}, ('Hall 3', 398): H2[301], **{('Lab', i): perfil(lab(a), meia=(1.4, .95), lado=-1, solto=SOLTO.get(i)) for i, a in ANDA.items()}, **{('Bedroom', i): costas(P, TETO[i], SOLTO.get(i)) for i, P in QUARTO.items()}}      # 399 a 409 do Hall 3 são os 337 a 347 do Hall 2, e o 398 é o 301 no rosto
+FEITOS = {**{('Hall 2', i): f for i, f in H2.items()}, **{('Hall 3', i + 62): f for i, f in H2.items() if i >= 337}, ('Hall 3', 398): H2[301], **{('Lab', i): perfil(lab(a), meia=(1.4, .95), lado=-1, solto=SOLTO.get(i)) for i, a in ANDA.items()}, **{('Bedroom', i): costas(P, TETO[i], SOLTO.get(i)) for i, P in QUARTO.items()}}      # Hall 3 drawings 399–409 match Hall 2 drawings 337–347. The face in 398 matches 301.

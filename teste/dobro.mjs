@@ -1,11 +1,14 @@
-// Ninguém aparece em dobro, nem some, na troca de uma animação pela outra (motor/video.js, aVista). Em cada quadro:
-//   dois vídeos não mostram a mesma figura no mesmo lugar; o mesmo ator não tem dois laços vivos, de momentos diferentes, em dois lugares; e quem sai não deixa vazio um lugar que outro só ocupa no quadro seguinte.
-//   node teste/dobro.mjs [--juntos 8] [--receitas arquivo] [--lista saida.json]      sai com 1 se achar algum caso
-//   node teste/dobro.mjs --desligado                          o mesmo sem o conserto: tem de achar, e sai com 1 se não achar
-// O que mede: a partida até os créditos nas duas línguas; de cada ponto dela, cada alvo com os dois botões; e cliques impacientes, dados
-// assim que o cursor volta, com mais insistência nas ENTRADAS em que um laço se perde. `--receitas`: também o que ferramentas/momentos-acha.mjs achou. Precisa do dwebp, como tela.mjs.
-// Mesma figura = desenho em comum, ou um dentro do outro com as cores iguais em dois terços dos pontos, no momento em que se encontram.
-// Vale até um dos dois sair. Boca ou olho sobre o corpo, objeto na frente de alguém e dois personagens que se cruzam não passam nisso.
+// Check animation transitions for duplicates and missing characters (aVista in motor/video.js). No two videos
+// should show the same figure at one position. An actor should never loop at two locations from different
+// events. A departing pose must leave no gap before its replacement.
+//   node teste/dobro.mjs [--juntos 8] [--receitas file] [--lista output.json]    Exit 1 on a match.
+//   node teste/dobro.mjs --desligado    Disable the fix and exit 1 if no issue is detected.
+// Play to the credits in both languages, try every target with both buttons at each step and click as soon as
+// the cursor returns. Stress entrances that lose loops. --receitas adds paths from
+// ferramentas/momentos-acha.mjs. Requires dwebp like tela.mjs.
+// Treat figures as identical if they share a drawing or one contains the other with matching colors on two
+// thirds of the pixels at first overlap. Keep that decision until one leaves. Exclude mouths or eyes over
+// bodies, foreground objects and crossing characters.
 import { execFileSync, spawn } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -17,10 +20,11 @@ import { abrirPacote, json, PASTA } from './pacote.mjs'
 
 const { values: op } = parseArgs({ options: { juntos: { type: 'string', default: '8' }, receitas: { type: 'string' }, lista: { type: 'string' }, desligado: { type: 'boolean' }, parte: { type: 'string' }, saida: { type: 'string' } } })
 const CRUZA = .2, IGUAL = .65, POUCO = 12, DENTRO = 30, SOBRA = .5, IMPACIENTES = 6, FOLEGO = 700
-// Onde clicar cedo demais faz o roteiro perder um laço: a entrada no Bathroom pelo vaso, e o Broom e a Box da Furnace.
+// Early clicks can lose loops when entering Bathroom through the toilet or interacting with
+// Broom and Box in Furnace.
 const ENTRADAS = [{ cena: 'Trophy Room', ator: 'Bull eats Wesley', rodadas: 40 }, { cena: 'Furnace', rodadas: 40 }]
 
-// ---------- figuras: um ponto em cada quatro, 1 bit cada ----------
+// ---------- figures sampled at one bit per four pixels ----------
 function figuras(pacote) {
   const { midia } = pacote, mascaras = new Map(), pares = new Map(), folhas = new Map(), P = 10
   const conta = v => { v -= v >>> 1 & 0x55555555; v = (v & 0x33333333) + (v >>> 2 & 0x33333333); return Math.imul(v + (v >>> 4) & 0x0f0f0f0f, 0x01010101) >>> 24 }
@@ -34,7 +38,7 @@ function figuras(pacote) {
     for (const v of b) if (v) n += conta(v)
     mascaras.set(chave, m = { b, n, id: mascaras.size, cena, ds: [...ds] }); return m
   }
-  /** Pontos em comum. */
+  /** Count shared pixels. */
   const cruza = (x, y) => { const k = x.id * 1e6 + y.id; let r = pares.get(k); if (r === undefined) { const a = x.b, b = y.b; r = 0; for (let i = 0; i < a.length; i++) if (a[i] & b[i]) r += conta(a[i] & b[i]); pares.set(k, r) } return r }
   function cor(cena, ds, X, Y) {
     const c = midia.cenas[cena]
@@ -46,7 +50,7 @@ function figuras(pacote) {
     }
   }
   const iguais = new Map()
-  /** Parte dos pontos em que os dois se cruzam e têm a mesma cor. */
+  /** Fraction of overlapping pixels with matching colors. */
   function igual(x, y) {
     const k = x.id * 1e6 + y.id, { cena } = x; if (iguais.has(k)) return iguais.get(k)
     const a = x.b, b = y.b; let n = 0, m = 0
@@ -56,7 +60,7 @@ function figuras(pacote) {
   return { mascara, cruza, igual }
 }
 
-// ---------- vigia: vê cada quadro de um jogo ----------
+// ---------- inspect every frame ----------
 function criarVigia(pacote) {
   const f = figuras(pacote), casos = new Map(), perdidos = new Map(), sumicos = new Map(), nome = v => `${v.video.ator}#${v.video.secao}`
   let quadros = 0, juntos = new Map(), desde = new Map(), cenaAntes = null, ultimo = null, repete = [], antes = [], vazios = []
@@ -66,7 +70,7 @@ function criarVigia(pacote) {
     if (cenaAntes !== e.cena) { juntos = new Map(); desde = new Map(); cenaAntes = e.cena; ultimo = null; antes = []; vazios = [] }
     const pilha = j.aVista(), tudo = op.desligado ? pilha : j.aVista(true)
     for (const { v } of pilha) if (!desde.has(v.fila)) desde.set(v.fila, e.quadros)
-    // Nada mudou de figura: vale o que já se viu.
+    // Reuse the previous result while the figures stay the same.
     const agoraE = pilha.map((p, i) => `${p.v.canal}:${p.desenhos}${p.desenhos.length === tudo[i].desenhos.length ? '' : `-${tudo[i].desenhos}`}`).join('|')
     if (agoraE === ultimo) { for (const c of repete) c.quadros++; vazios = []; return }
     ultimo = agoraE; repete = []
@@ -80,7 +84,8 @@ function criarVigia(pacote) {
     juntos = agora
     const vivos = L.filter(p => !p.v.limite && !p.v.pausado), mesmoAtor = (x, y) => x.v.video.ator === y.v.video.ator && x.v.video.cena === y.v.video.cena
     for (const [a, x] of vivos.entries()) for (const y of vivos.slice(a + 1)) if (mesmoAtor(x, y) && desde.get(x.v.fila) !== desde.get(y.v.fila)) anota(perdidos, `${x.f.cena}: ${nome(x.v)} + ${nome(y.v)}`, { quadro: e.quadros, de, desenhos: `${x.desenhos} + ${y.desenhos}` })
-    // Quem saiu sem que nada novo o cobrisse: se um vídeo que estava parado o cobre, ou aparece dentro dele, no quadro seguinte, faltou neste.
+    // Detect a gap if a departing figure has no replacement until a paused video covers it or
+    // appears inside it next frame.
     const cobre = (o, ds) => ds.length > 0 && f.cruza(o.f, f.mascara(o.f.cena, ds)) >= SOBRA * o.f.n, eram = new Map(antes.map(p => [p.v.canal, p.desenhos])), andavam = new Set(antes.filter(p => p.andava).map(p => p.v.canal))
     const novos = p => p.desenhos.filter(d => !eram.get(p.v.canal)?.includes(d))
     for (const o of vazios) for (const p of pilha) if (p.v.video.cena === o.f.cena && o.quietos.get(p.v.canal) === String(eram.get(p.v.canal) ?? '')) for (const d of novos(p)) {
@@ -89,7 +94,8 @@ function criarVigia(pacote) {
     vazios = antes.filter(o => o.f.n >= DENTRO && !pilha.some(p => p.v.canal === o.v.canal) && !L.some(p => p.desenhos.some(d => o.desenhos.includes(d))) && !cobre(o, L.filter(p => p.f.cena === o.f.cena).flatMap(novos)))
       .map(o => ({ ...o, quietos: new Map(pilha.filter(p => !p.v.pausado && !novos(p).length && !andavam.has(p.v.canal)).map(p => [p.v.canal, String(p.desenhos)])) }))
     antes = L.map(p => ({ ...p, andava: !p.v.pausado }))
-    // O que o conserto tirou da tela continua representado: outro vídeo mostra alguém ali, ou é um laço cujo ator está noutro lugar.
+    // Check that each hidden figure remains represented by a replacement video or, for a loop,
+    // the same actor elsewhere.
     if (!op.desligado) for (const [i, p] of pilha.entries()) {
       const tirou = tudo[i].desenhos.filter(d => !p.desenhos.includes(d)); if (!tirou.length || (!p.v.limite && !p.v.pausado && !p.desenhos.length && L.some(o => mesmoAtor(o, p) && o.f.n >= DENTRO))) continue
       const { cena } = p.v.video, resto = L.filter(o => o.v.video.cena === cena).flatMap(o => o.desenhos), t = f.mascara(cena, tirou), n = t.n
@@ -99,7 +105,7 @@ function criarVigia(pacote) {
   return { ver, resultado: () => ({ quadros, casos: [...casos], perdidos: [...perdidos], sumicos: [...sumicos] }) }
 }
 
-// ---------- o que se joga ----------
+// ---------- playthroughs ----------
 const PEDACOS = 2
 function medir(parte, partes) {
   const lingua = parte === 1 ? 'en' : 'pt', pacote = { ...abrirPacote(PASTA, lingua), emDobro: !!op.desligado }, vigia = criarVigia(pacote)
@@ -139,7 +145,7 @@ function medir(parte, partes) {
       for (let n = 0; n < rodadas; n++) impaciente(estado, `ponto ${pt.i}, ${ator ?? 'insistente'} ${n}`)
     }
   }
-  /** Clica de novo no primeiro quadro em que pode, ou pouco depois. */
+  /** Click again on the first available frame or shortly afterward. */
   function impaciente(estado, de) {
     const j = abre(estado); jogadas++
     for (let c = 0; c < 5 && !j.fim(); c++) {

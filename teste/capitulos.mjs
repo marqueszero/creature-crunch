@@ -1,9 +1,10 @@
-// Capítulos e momentos (ferramentas/capitulos.mjs, web/capitulos.js):
-//   1. os dados gravados são os que o motor de hoje faria (acusa capítulo velho);
-//   2. no motor, em português e em inglês: cada um abre, anda e o clique dele chama a rotina certa;
-//   3. na página, com Chromium de verdade: cada um abre na cena certa e o quadro aparece, nas duas vozes;
-//   4. o jogo salvo da pessoa continua igual depois de passear, gravar sozinho, chegar ao fim e recarregar.
-//   node teste/capitulos.mjs [--so motor|pagina|saves] [--juntos 6] [--parte 1/1]      o servidor de teste sobe sozinho
+// Test chapters and moments from ferramentas/capitulos.mjs and web/capitulos.js.
+// 1. Detect stale chapter data by comparing it with current engine output.
+// 2. Open and advance each entry in both languages. Check that its click invokes the right routine.
+// 3. Use real Chromium to verify the opening scene and visible frame with both voice tracks.
+// 4. Verify the player's save survives browsing, autosaving, reaching the end and reloading.
+//   node teste/capitulos.mjs [--so motor|pagina|saves] [--juntos 6] [--parte 1/1]
+// The test server starts automatically.
 import { spawn } from 'node:child_process'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
@@ -17,7 +18,10 @@ const { values: op } = parseArgs({ options: { so: { type: 'string' }, juntos: { 
 const [parte, partes] = op.parte.split('/').map(Number), falhas = [], comeco = Date.now(), vale = q => !op.so || op.so === q
 const tudo = montar(), itens = tudo.lista.capitulos.flatMap(c => [c, ...c.momentos.map(m => ({ ...m, em: c.id }))]).filter((_, n) => n % partes === parte - 1)
 const receitas = new Map(json(import.meta.dirname, '../ferramentas/capitulos.json').momentos.map(m => [m.id, m]))
-/** As cenas do momento até o quadro em que a página já estava quando se olhou (o clique pode sair 1 quadro depois de abrir). */
+/**
+ * Collect scenes through the frame reached when the page was sampled. The click may
+ * fire one frame after opening.
+ */
 function passaPor(i, lingua, ate) {
   const j = criarJogo(abrirPacote(PASTA, lingua)), cenas = new Set(); j.restaurar(tudo.estados.get(i.id))
   while (j.estado().quadros <= ate && !j.fim()) {
@@ -67,7 +71,7 @@ if (vale('pagina') || vale('saves')) {
           for (let t; (t = fila.splice(Math.max(0, fila.findIndex(f => f[0] === lingua)), 1)[0]);) {
             const [l, i] = t
             if (l !== lingua) { await n.fechar(); lingua = l; n = await pagina(lingua) }
-            const esperar = !(feitos % 8) // o motor já provou todos os cliques; aqui, de 8 em 8 se espera o clique sair sozinho na página
+            const esperar = !(feitos % 8) // the engine checked every click. On the page, wait for an automatic click every 8 entries.
             const r = await n.js(`(async () => {
               const item = pagina.capitulos.doId(${JSON.stringify(i.id)}); if (!item) return { falta: 'não está na lista' }
               if (!(await pagina.capitulos.abrir(item))) return { falta: 'não abriu' }
@@ -94,7 +98,7 @@ if (vale('pagina') || vale('saves')) {
       const n = await pagina('pt'), antes = falhas.length, confere = (sim, oque) => sim || falhas.push(`saves: ${oque}`), auto = () => n.js(`localStorage.getItem('creature-crunch:auto')`)
       const item = id => `pagina.capitulos.doId('${id}')`, ir = id => n.js(`pagina.capitulos.abrir(${item(id)})`), esconder = () => n.js(`dispatchEvent(new Event('pagehide'))`)
       try {
-        // O jogo da pessoa: uma partida que já saiu da abertura.
+        // Use a player save already past the intro.
         await n.js(`jogo.restaurar(${JSON.stringify(tudo.estados.get('biblioteca'))}); pagina.garantirCenas().then(() => 1)`); await esconder()
         const cena = () => auto().then(a => JSON.parse(a).cena)
         confere(await cena() === 'Library', 'o jogo da pessoa não foi guardado')
@@ -102,10 +106,10 @@ if (vale('pagina') || vale('saves')) {
         confere(JSON.parse(meu).cena === 'Library', 'entrar num capítulo trocou o jogo da pessoa')
         await esconder(); confere(await auto() === meu, 'o passeio gravou por cima do jogo da pessoa')
         confere(JSON.parse(await n.js(`localStorage.getItem('creature-crunch:passeio')`)).lugar === 'cozinha', 'o passeio não ficou na vaga dele')
-        // Seta do teclado: próximo e anterior; as letras continuam do jogo.
+        // Arrow keys move between entries. Letter keys still control the game.
         const tecla = async key => { for (const type of ['keyDown', 'keyUp']) await n.cdp('Input.dispatchKeyEvent', { type, key, code: key }) }, em = id => n.ate(`pagina.capitulos.passeio()?.id === '${id}'`)
         await tecla('ArrowRight'); await em('fornalha'); await tecla('ArrowLeft'); await em('cozinha'); await n.apertar('#passeio .depois'); await em('fornalha')
-        // Até o fim do jogo: acaba o passeio, e não o jogo guardado.
+        // Reaching the credits ends the tour and leaves the saved game intact.
         await ir('creditos'); await n.js(`(() => { while (!jogo.fim()) { jogo.avancar(); if (jogo.pedido() && jogo.pedido().tipo !== 'fim') jogo.responder('sim') } })()`)
         await n.ate(`!document.body.classList.contains('jogando') || !!jogo.fim()`); await dormir(400)
         confere(await auto() === meu, 'chegar aos créditos no passeio apagou o jogo da pessoa')
@@ -113,11 +117,11 @@ if (vale('pagina') || vale('saves')) {
         confere(await n.js('!document.querySelector("#continuar").hidden'), 'a capa perdeu o Continuar')
         await n.apertar('#continuar'); await n.ate('window.jogo && window.pagina', 20000)
         confere(await n.js('jogo.cenas().atual') === 'Library', 'Continuar não voltou ao jogo da pessoa'); confere(await n.js('!pagina.capitulos.passeio()'), 'Continuar abriu como passeio')
-        // Do passeio de volta ao jogo da pessoa, pela tela.
+        // Return to the player's game through the UI.
         await n.js('pagina.capitulos.lista().then(() => 1)'); await ir('piscina'); await n.js('pagina.capitulos.mostrar()'); await n.apertar('#capitulos .meu')
         await n.ate(`!pagina.capitulos.aberta() && jogo.cenas().atual === 'Library'`); confere(await n.js('!pagina.capitulos.passeio() && document.querySelector("#passeio").hidden'), 'voltar ao jogo deixou o passeio ligado')
-        // Quem salva e abre uma vaga no meio do passeio também não perde o dele: vai para «Jogo anterior».
-        await ir('estufa'); await n.js(`document.querySelector('[data-acao=salvar]').click()`); await n.ate('caixa.open'); await n.apertar('#caixa [value="1"]'); await n.ate('!caixa.open'); await dormir(200) // o fechamento da caixa é contado depois
+        // Saving and loading a slot during a tour moves the player's game to “Jogo anterior” (previous game).
+        await ir('estufa'); await n.js(`document.querySelector('[data-acao=salvar]').click()`); await n.ate('caixa.open'); await n.apertar('#caixa [value="1"]'); await n.ate('!caixa.open'); await dormir(200) // count the dialog closing later
         await n.js(`document.querySelector('[data-acao=carregar]').click()`); await n.ate('caixa.open'); await n.apertar('#caixa [value="1"]'); await n.ate('!pagina.capitulos.passeio()')
         confere(JSON.parse(await n.js(`localStorage.getItem('creature-crunch:antes')`))?.some(s => s.cena === 'Library'), 'abrir uma vaga no passeio perdeu o jogo da pessoa')
       } catch (erro) { falhas.push(`saves: ${erro.message}`) } finally { falhas.push(...n.console.filter(l => /^exceção/.test(l))); await n.fechar() }

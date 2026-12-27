@@ -1,5 +1,7 @@
-// Tudo o que chega a ficar na tela, para a lateral saber quem encosta na borda e com que companhia: a partida de 1996 e jogo ao acaso a partir de cada ponto dela.
-// Uso: node desenho/lados_estados.mjs SEGUNDOS > estados.json   { "<fundo>": [[quantos quadros, na partida?, [[cena, desenho], …]], …] }
+// Record all visible combinations to find which sprites reach each edge together. Run the 1996 playthrough
+// and branch into random play from every step.
+//   node desenho/lados_estados.mjs SECONDS > estados.json
+// Map each background to entries [frame count, in playthrough?, [[scene, drawing], …]].
 import { criarJogo } from '../motor/jogo.js'
 import { abrirPacote, json, PARTIDA_1996 } from '../teste/pacote.mjs'
 import { join } from 'node:path'

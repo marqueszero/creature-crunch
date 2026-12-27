@@ -1,4 +1,5 @@
-"""Desenhos que acabam a 1–3 pontos da borda com corte reto (o lados_ver só olha quem encosta nela). Uso: lados_quase.py estados.json"""
+"""Find drawings cut straight 1–3 points from the edge. lados_ver checks only those touching it.
+  lados_quase.py estados.json"""
 import sys, json
 import numpy as np
 from recorta import desenho

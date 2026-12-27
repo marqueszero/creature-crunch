@@ -1,17 +1,19 @@
-# Peças da Kitchen. Ver amplo_tracos.py e comum_b.py.
+# Kitchen sprites. See amplo_tracos.py and comum_b.py.
 from tracos.comum_b import *
 def DENTES(u, canto):
     from amplo_mao import Tela
     t = Tela(np.zeros_like(u), canto); pinta(t, forma(t, [(480.6, 358), (484, 356.5), (491, 355.9), (495.4, 356.2), (497.3, 360), (497.4, 364.4), (490, 363.4), (481.4, 362.3), (482, 360)]), BRANCO); return (u + t.u * (1 - u[..., 3:])).astype(np.float32)
 D = {
  731: bocarra([(482.6, 359.4), (485, 359.5), (490, 359.4), (495, 360.2), (498.4, 362), (500, 364.5)], [(480.3, 364), (483, 363.6), (487, 363.2), (491, 363.5), (494, 363.9)], (485.9, 486), zig=[(498.2, 363.3), (497.5, 364.9), (496.3, 362.1), (495.2, 364.8)]),
- 725: DENTES,       # os dentes brancos ficaram vazados no recorte de 1996 e mostravam a parede: o branco entra por baixo do traço
+ 725: DENTES,       # the original cutout let the wall show through white teeth. Fill white beneath the strokes.
  690: fala([elipse(509.8, 335.3, 2.9, 1.3)]),
  714: fala([elipse(488.4, 352.8, 1, 1)]),
 }
-# WESLEY seção 4, falando de sobrancelha torta: a piscada (807 meio fechada, 808 fechada), de novo inteira, com a mesma beira de olho da 806
+# 23 Dec. WESLEY section 4, speaking with a raised brow. Redraw the blink (807 half shut, 808 shut) along the
+# eye edge of 806 to remove the double eye.
 def torto(ar1, ar2, vinco, sobr, bola, dentro, dir_, nariz_, face_, dtr=(), gp=.72):
-    """ar1, ar2 = os dois arcos da sobrancelha de lá (o de baixo desce até o nariz); bola = beira do olho de lá; dentro = [(forma, cor)] cortado por ela; dir_ = o olho de cá, uma função de comum_b."""
+    """ar1 and ar2 trace the far brow (lower arc down to the nose). bola outlines the far eye and clips dentro
+    (shape, color) fills. dir_ draws the near eye using comum_b."""
     B = liso(*bola, bola[0])
     def f(u, canto):
         from amplo_mao import Tela
@@ -38,7 +40,8 @@ D |= {
    tr=[(liso((478.6, 341.2), (478.2, 343.6), (477.6, 346.2), (478.2, 349), (479.7, 351), (481.6, 352)), .75), (liso((477.6, 346.1), (480, 345.9), (482.9, 347.3)), .85), (liso((486.4, 347.7), (489.5, 346.4), (493, 346), (496.7, 346.3)), .9), (liso((486.7, 347.9), (488.4, 350.1), (491, 351.1), (493.6, 350), (496.4, 346.6)), .6), (liso((487.2, 345.4), (489.6, 344.2)), .5),
     (liso((480, 357.6), (481.8, 357.7), (483.5, 360.2), (484.1, 362.7), (483.4, 364.3), (482, 364.4), (480.8, 361.6), (480, 359.4), (480, 357.6)), .75)]),
 }
-# Segunda volta: WESLEY seção 6, os rostos miúdos que ainda saíam borrados (irmãs Library 274 e 279, Kitchen 887): dois olhos sob a pálpebra, nariz e a boca com as pontas
+# WESLEY section 6. Restore blurry small faces from Library 274 and 279 and Kitchen 887 with two eyes beneath
+# the lid, a nose and pointed lip corners.
 D |= {
  922: miudo([(474.2, 390.2), (478, 390.2), (480.6, 389.8), (483.2, 389)], [(475.8, 390.6), (476.8, 391.6), (477.9, 392.7), (478.3, 394)], [(477.2, 394.7), (479.4, 394), (481.6, 393.7)], [(478.4, 395.6), (485.6, 395.8), (485.6, 391)], [(476.7, 390.5, 479, 390.3, 1.5, .45, .55, .5, None, .45), (479.7, 390.2, 482.3, 389.5, 1.7, .45, .7, .5, None, .45)], (479.3, 392.5)),
  923: miudo([(476, 393.4), (479, 393.4), (483, 392.5), (487.2, 391.2)], [(478.6, 393.7), (480, 394.6), (481.5, 395.4), (481.9, 396.5)], [(480.2, 397.4), (482.6, 396.6), (484.6, 396.4)], [(481.6, 398), (488.2, 398.2), (488.2, 393.6)], [(480.1, 393.5, 482.4, 393, 1.5, .45, .55, .5, None, .45), (483, 392.8, 485.8, 391.9, 1.8, .45, .7, .5, None, .45)], (482.8, 395.2)),
@@ -51,11 +54,11 @@ D |= {
    tr=[([(476.3, 348.2), (476.7, 349.3)], .6), ([(483, 348.6), (482.8, 349.8)], .6), ([(486, 348.9), (486.3, 350.3)], .6), ([(493.7, 349), (493.4, 350.5)], .6), ([(476.7, 349.3), (482.8, 349.8)], .8), ([(486.3, 350.3), (493.4, 350.5)], .85), ([(478.8, 350.9), (479.4, 352.4), (480.5, 353.4)], .7)]),
  806: fala([[(484.1, 350.9), (486.9, 351.1), (487.2, 352.4), (485.8, 352.55), (484.2, 352.55), (483.7, 352.3)]]),
 }
-def bico(fr, e, limpa): return fala([limpa], tr=[(junta(liso(*fr), [e], [np.array(e) + q for q in ((.5, -1.5), (1.1, .5), (1.7, -1.1), (2.6, .9))]), .62)])      # só o canto da boca, com as pontas das vizinhas
+def bico(fr, e, limpa): return fala([limpa], tr=[(junta(liso(*fr), [e], [np.array(e) + q for q in ((.5, -1.5), (1.1, .5), (1.7, -1.1), (2.6, .9))]), .62)])      # match just the mouth corner tips to adjacent frames
 D |= {
  926: bico([(472, 381.2), (474, 381.2)], (475.3, 381.3), [(474.4, 380.6), (478.4, 380.2), (478.8, 383.6), (474.8, 383.6), (474.4, 382)]),
  927: bico([(468.6, 380.2), (470, 380.2)], (471.2, 380.2), [(470.6, 379.6), (472, 378.9), (474.6, 379.4), (474.6, 381.6), (470.6, 381.4)]),
  928: bico([(466, 380.4), (467.6, 380.4)], (469.3, 380.8), [(468, 379.7), (471, 379.4), (473.2, 380), (473.2, 383), (469, 382.6), (468, 381.4)]),
  930: bico([(459.2, 379.5), (461, 379.5)], (463, 379.9), [(461.3, 379.2), (464, 378.9), (466.6, 379.4), (466.8, 382.6), (461.4, 382)]),
 }
-D[930] = junto(D[930], fala([elipse(466.1, 377.9, .8, .6)]))      # cisco solto ao lado do olho
+D[930] = junto(D[930], fala([elipse(466.1, 377.9, .8, .6)]))      # stray speck beside the eye

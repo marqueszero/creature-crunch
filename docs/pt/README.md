@@ -74,7 +74,7 @@ Os discos originais estão guardados no Internet Archive: o [brasileiro](https:/
 | `jogo/` | os dados do jogo: arte, vozes, música e roteiro |
 | `docs/` | os textos em inglês, com estes em `docs/pt/` |
 
-Os comentários do código estão em português.
+Os comentários do código estão em inglês. Os nomes das pastas, funções e variáveis estão em português.
 
 ## Como foi feito
 

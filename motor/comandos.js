@@ -1,12 +1,13 @@
-// O que cada comando do sistema faz. `x` é a rotina em curso (interprete.js): le() um argumento,
-// guarda() no destino. Ordem é um objeto { faz, deps, origem, … }; quem a cumpre é ordens.js.
+// System command implementations. `x` is the current routine (interprete.js). le() reads an argument and
+// guarda() stores the result.
+// ordens.js executes each order { faz, deps, origem, … } (action, dependencies, origin).
 import { liberar, ocupar, resolver } from './canais.js'
 import { numero, sortear } from './estado.js'
 import { carregar, descarregar } from './memoria.js'
 import { perguntar } from './pedidos.js'
 import * as temporizadores from './temporizadores.js'
 
-/** Canais que têm de acabar antes de a ordem valer. */
+/** Channels that must finish before this order can run. */
 const esperas = x => [['AfterVideoChannel', 'video'], ['AfterAudioChannel', 'som']]
   .flatMap(([arg, meio]) => x.tem(arg) ? resolver(x.j.e, x.le(arg), meio) ?? [] : [])
 
@@ -30,7 +31,7 @@ function toca(x, meio, { seguinte, informa }) {
   x.guarda(novo.valor)
 }
 
-/** Ordem sobre um canal. Parar sem esperar nada devolve o número já, para o próximo Play o ocupar. */
+/** A stop with no dependencies immediately frees the channel number for the next Play. */
 function noCanal(x, meio, faz) {
   const fila = resolver(x.j.e, x.le('Channel'), meio), deps = esperas(x)
   if (faz.startsWith('parar') && !deps.length && fila) liberar(x.j.e, meio, fila)
@@ -84,7 +85,7 @@ export const comandos = {
   RestoreVolume: x => ordena(x, { faz: 'volumeCheio' }),
   FlushProcessor: x => ordena(x, { faz: 'esquecerAvisos' }),
 
-  // O pacote chega inteiro por cena: adiantar mídia não faz nada além de dizer que deu certo.
+  // The whole scene arrives together, so media prefetch commands can report success immediately.
   LoadVideo: x => x.guarda(true), LoadVideoInBackground: x => x.guarda(true), LoadPartialVideo: x => x.guarda(true),
   LoadAudio: nada, LoadAudioInBackground: nada,
   UnloadAudio: x => { x.saida.fecha = true },

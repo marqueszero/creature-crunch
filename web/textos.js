@@ -1,6 +1,7 @@
-// As duas línguas da página, e qual delas a pessoa vê ao chegar (fora do Brasil, tela e vozes em inglês; no Brasil, em português).
-// Vale primeiro a língua que vem no link (/?en, /?pt); depois o que ela já escolheu neste navegador; depois o país, que o Cloudflare diz e o Caddy repassa em `/pais`; sem país, a língua do navegador.
-// Entra no <head>, sem `defer`: a página já aparece na língua certa.
+// Choose the initial language for text and voices (23 Dec). Use Portuguese in Brazil and English elsewhere.
+// Check the URL (/?en or /?pt), then this browser's saved preference, then the country supplied by Cloudflare
+// through Caddy at /pais. If the country is unknown, use the browser language.
+// Load in <head> without `defer` so the first paint uses the chosen language.
 self.textos = (() => {
   const T = {
     pt: {
@@ -21,7 +22,7 @@ self.textos = (() => {
   const CHAVE = 'creature-crunch:voz'
   const guardada = (() => { try { return localStorage.getItem(CHAVE) } catch { return null } })()
   const doPais = pais => pais === 'BR' ? 'pt' : /^[A-Z]{2}$/.test(pais ?? '') && pais !== 'XX' ? 'en' : /^pt\b/i.test(navigator.language) ? 'pt' : 'en'
-  const NO_LINK = /([?&])(pt|en)(?=&|$)/, doLink = NO_LINK.exec(location.search ?? '')?.[2] // o link do convite já traz a língua: /?en, /?pt
+  const NO_LINK = /([?&])(pt|en)(?=&|$)/, doLink = NO_LINK.exec(location.search ?? '')?.[2] // URL language override via /?en or /?pt
   let lingua = doLink ?? (guardada in T ? guardada : doPais(self.PAIS))
   const vestir = (qual = lingua) => {
     lingua = qual
@@ -34,11 +35,11 @@ self.textos = (() => {
   document.documentElement.lang = lingua === 'pt' ? 'pt-BR' : 'en'
   return {
     vestir, get lingua() { return lingua }, get t() { return T[lingua] },
-    /** Muda o que um botão diz, nas duas línguas. */
+    /** Update a button label in both languages. */
     por(e, chave) { e.dataset.t = chave; e.textContent = T[lingua][chave] },
     lembrar(qual) {
       try { localStorage.setItem(CHAVE, qual) } catch {}
-      if (doLink) history.replaceState(null, '', location.pathname + location.search.replace(NO_LINK, '$1').replace(/&&|\?&|[?&]$/g, m => m === '&&' ? '&' : m === '?&' ? '?' : '') + location.hash) // a escolha à mão vale mais que o link
+      if (doLink) history.replaceState(null, '', location.pathname + location.search.replace(NO_LINK, '$1').replace(/&&|\?&|[?&]$/g, m => m === '&&' ? '&' : m === '?&' ? '?' : '') + location.hash) // manual selection overrides the URL
     },
   }
 })()

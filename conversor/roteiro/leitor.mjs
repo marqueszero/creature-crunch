@@ -1,6 +1,7 @@
-// A gramática dos roteiros de 1996 (*.ADVENTURE.AUTHOR e *.SCENARIO.AUTHOR): uma só para os 57 arquivos.
-// Tudo é little-endian; texto = tamanho u8 + windows-1252; lista = quantidade u16 + itens.
-// Cada registro começa com o byte de versão 1. O arquivo tem de acabar exatamente no último byte.
+// All 57 script files from 1996 (*.ADVENTURE.AUTHOR and *.SCENARIO.AUTHOR) share one grammar.
+// Little-endian throughout. Text has a u8 length followed by Windows-1252 bytes. Lists have a
+// u16 count followed by items.
+// Each record starts with version byte 1. No trailing bytes are allowed.
 
 const windows1252 = new TextDecoder('windows-1252')
 export const TIPOS = { 0: 'nada', 1: 'inteiro', 3: 'texto', 4: 'logico', 5: 'ponto', 13: 'ator', 14: 'video', 15: 'som', 16: 'cena' }
@@ -19,8 +20,8 @@ class Leitor {
   lista(item) { return Array.from({ length: this.u16() }, () => item(this)) }
 }
 
-// Aponta para uma variável, rotina, vídeo, som, ator ou cena. `indice` é a posição na lista do dono,
-// guardada pelo editor; só vale para desempatar nomes repetidos.
+// Reference to a variable, routine, video, sound, actor or scene. The editor saves its list position
+// (`indice`) to distinguish duplicate names.
 function referencia(l) {
   l.versao()
   const r = { dono: DONOS[l.u32()], membro: l.u32(), tipo: l.u32(), de: l.texto(), nome: l.texto() }
@@ -63,7 +64,7 @@ function argumento(l) {
 function comando(l) {
   l.versao()
   l.igual(0, 'início de comando')
-  l.u32() // recuo no editor
+  l.u32() // indentation in the editor
   const destino = referencia(l), alvo = referencia(l), args = l.lista(argumento), nota = l.texto(), ligado = l.u32()
   if (ligado > 1) l.erro(`comando ligado = ${ligado}`)
   return { destino, alvo, args, nota, ligado: ligado === 1 }
@@ -88,17 +89,17 @@ function ator(l) {
   const a = { nome, z: l.i32(), variaveis: l.lista(registro), ...colecoes(l) }
   l.u16()
   a.retangulo = [l.i32(), l.i32(), l.i32(), l.i32()]
-  l.u32() // ponteiro da memória de quem gravou
+  l.u32() // pointer in the writing process
   return a
 }
 
-/** Paleta e tabelas de mistura para telas de 256 cores: o jogo novo não usa, só confere a conta. */
+/** Check the sizes of the 256-color palette and blend tables. The new player skips them. */
 function paleta(l) {
-  l.u32() // ponteiro
+  l.u32() // pointer
   l.versao()
-  if (![0, 0x01000000].includes(l.u32())) l.erro('paleta') // só Bathroom traz o segundo
+  if (![0, 0x01000000].includes(l.u32())) l.erro('paleta') // only Bathroom has the second one
   l.igual(236, 'cores da paleta')
-  l.p += 256 * 3 // as 20 últimas cores são do Windows: memória sem uso
+  l.p += 256 * 3 // Windows reserves the last 20 colors. These slots are unused.
   const resto = l.b.length - l.p - 4
   if (resto < 0 || resto % 256) l.erro(`tabelas de cor com ${resto} bytes`)
   l.p += resto
@@ -129,9 +130,9 @@ export function lerAventura(bytes, onde) {
 
 const VAZIO = 0x7fffffff
 /**
- * O segundo retângulo de cada quadro de um VIDEO.AUTHOR. Quando difere do primeiro (que é o contorno
- * dos desenhos), os autores marcaram à mão a área de clique. Devolve, por seção, os trechos marcados:
- * [quadroInicial, quadros, [esquerda, topo, direita, base] | null].
+ * Read each VIDEO.AUTHOR frame's second rectangle. If it differs from the first (the drawing bounds), the
+ * artists set a custom hit area. Return the marked spans per section as [start frame, frame count, [left, top,
+ * right, bottom] | null].
  */
 export function lerToques(b) {
   if (b.length <= 5) return []

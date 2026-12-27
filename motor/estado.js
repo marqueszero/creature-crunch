@@ -1,40 +1,40 @@
-// O estado inteiro do jogo é este objeto, só com dados que o JSON guarda. Nada do jogo mora fora dele.
+// This JSON-serializable object holds the complete game state.
 export const VERSAO = 1
 
 export const estadoNovo = semente => ({
   versao: VERSAO,
   quadros: 0,
   sorteio: semente >>> 0,
-  cena: null,                                       // a que está na tela
-  cursorDevido: false,                              // houve clique ou troca de cena: a volta do cursor vira IdleInform
-  variaveis: { aventura: {}, cenas: {} },           // cenas: só as carregadas; { cena: {}, atores: {} }
-  guardadas: {},                                    // cena → variáveis que atravessam a descarga
-  presoHa: 0,                                       // quadros seguidos numa espera sem saída (socorro.js)
+  cena: null,                                       // scene currently on screen
+  cursorDevido: false,                              // after a click or scene change, restoring the cursor triggers IdleInform
+  variaveis: { aventura: {}, cenas: {} },           // loaded scenes only, with scene and actor data in { cena: {}, atores: {} }
+  guardadas: {},                                    // scene → variables retained across unloads
+  presoHa: 0,                                       // consecutive frames stuck in a wait (socorro.js)
   proximoCanal: 0,
-  canais: { video: [], som: [] },                   // número do canal → id de quem o ocupa
-  fases: {},                                        // id da fila → 'espera' | 'ativa'; quem não está aqui acabou
-  midias: {},                                       // cena → vídeos, ordens à espera e cursores
+  canais: { video: [], som: [] },                   // channel number → current queue ID
+  fases: {},                                        // queue ID → 'espera' (waiting) or 'ativa' (active). Missing queues have finished.
+  midias: {},                                       // scene → videos, pending orders and cursors
   som: { ondas: [], caudas: {}, fixas: {}, fades: [], volume: 65535 },
-  avisosSom: [],                                    // sons com aviso que acabaram e ainda não foram contados ao roteiro
+  avisosSom: [],                                    // completed sounds whose notifications have yet to reach the script
   temporizadores: { proximo: 0, passos: 0, lista: [] },
-  pedidos: [],                                      // o que a página precisa mostrar ou perguntar
-  pergunta: null,                                   // tecla suspensa até a resposta: { codigo, respostas, texto }
+  pedidos: [],                                      // prompts and messages for the page
+  pergunta: null,                                   // key awaiting a reply, with code, answers and text in { codigo, respostas, texto }
 })
 
 export const midiaNova = () => ({
-  videos: [],                                       // na ordem em que começaram
-  reservas: {},                                     // fila entre um vídeo e o seguinte: guarda a camada
-  esperas: [],                                      // ordens dadas que ainda dependem de um canal
-  avisos: [],                                       // pausas e fins de vídeo ainda não contados ao roteiro
+  videos: [],                                       // in start order
+  reservas: {},                                     // retain the layer between videos in a queue
+  esperas: [],                                      // orders still waiting on a channel
+  avisos: [],                                       // video pauses and endings still awaiting notification
   cursorVisivel: false, cursor: 0, cursores: {},
 })
 
 export const copia = v => JSON.parse(JSON.stringify(v))
 export const carregada = (e, cena) => cena in e.variaveis.cenas
-/** Número pelo qual o roteiro enxerga um valor: canal vira o número dele, lógico vira 0 ou 1. */
+/** Numeric value seen by the script. Channels use their number and booleans use 0 or 1. */
 export const numero = v => typeof v === 'object' && v?.canal ? v.numero : Number(v)
 
-/** Gerador do MSVCRT com a escala do original, inclusive o fim + 1 quando o sorteio dá 32767. */
+/** Use the original MSVCRT scaling, including the upper bound plus one when the draw is 32767. */
 export function sortear(e, de, ate) {
   if (!(de >= 0 && de <= ate && ate <= 32767)) throw new Error(`sorteio de ${de} a ${ate}`)
   e.sorteio = (Math.imul(e.sorteio, 214013) + 2531011) >>> 0

@@ -1,6 +1,8 @@
-"""Folhas ampliadas → pacote do jogo, no formato do pacote4k.py (g.bin, p.bin, arte.json por cena).
-Uso: amplo_pacote.py FOLHAS AMPLIADAS SAIDA cena …   FOLHAS/<pasta>-NN.{png,json}, AMPLIADAS/<pasta>-NN.k4b-c0-x4.png
-Tremor: o que em 1996 é igual, no mesmo lugar do palco, em desenhos vizinhos da animação, sai dos mesmos pontos ampliados."""
+"""Convert upscaled sheets to the pacote4k.py format (g.bin, p.bin and arte.json per scene).
+  amplo_pacote.py SHEETS UPSCALED OUTPUT scene …
+Read SHEETS/<folder>-NN.{png,json} and UPSCALED/<folder>-NN.k4b-c0-x4.png.
+Prevent jitter by reusing upscaled pixels wherever adjacent drawings match at the
+same original stage position."""
 import sys, os, json, time, glob
 import numpy as np
 from scipy import ndimage as ndi
@@ -14,7 +16,7 @@ import amplo_fecha
 E = 4
 
 def vizinhos(c, u):
-    """{desenho: até 4 outros desenhos das mesmas faixas que vêm logo antes dele}, e a ordem de fazer."""
+    """Map each drawing to up to 4 immediate predecessors on the same tracks and return the processing order."""
     antes = {}; ordem = []
     for arq in MIDIA['cenas'][c]['videos'].values():
         for sec in arq:
@@ -31,7 +33,8 @@ def vizinhos(c, u):
     return antes, ordem
 
 def trava(o, x, y, K, refs):
-    """Copia dos desenhos já feitos os pontos ampliados onde o original é o mesmo ponto a ponto, com emenda macia. refs = [(o, x, y, K)]."""
+    """Copy upscaled pixels from finished drawings wherever originals match exactly. Blend the seam. refs lists
+    (o, x, y, K) tuples."""
     h, w = o.shape[:2]; feito = np.zeros((h, w), bool); S = K.astype(np.float32)
     for o2, x2, y2, K2 in refs:
         x0, y0, x1, y1 = max(x, x2), max(y, y2), min(x + w, x2 + o2.shape[1]), min(y + h, y2 + o2.shape[0])
@@ -58,7 +61,7 @@ def um(a):
     r['cpu'] = round(time.process_time() - t, 2); return r, saem
 
 def tarefas(c, folhas, amp, pede, so=None):
-    """Desenho a desenho, na ordem da animação: moldura, ampliado já travado e os lugares pedidos."""
+    """Yield the frame, stabilized upscale and requested positions for each drawing in animation order."""
     past = MIDIA['cenas'][c]['pasta']; onde = {}; aberta = {}
     for f in sorted(glob.glob(f'{folhas}/{past}-[0-9][0-9].json')):
         J = json.load(open(f))
@@ -84,7 +87,7 @@ def cena(c, folhas, amp, sai, p):
     for i, d in enumerate(D):
         k = u[i]; x, y, w, h = d[5], d[6], d[3], d[4]; v = []
         if c == 'Lab' and (i in (487, 509, 510, 511) or 439 <= i <= 443): z, x, y = peca(c, i); h, w = z.shape[:2]
-        b = amplo_mao.amplo_tracos.borda(c, k); x, y, w, h = x - b, y - b, w + 2 * b, h + 2 * b        # peça redesenhada pode passar da caixa de 1996
+        b = amplo_mao.amplo_tracos.borda(c, k); x, y, w, h = x - b, y - b, w + 2 * b, h + 2 * b        # a redrawn sprite may extend past its 1996 bounds
         tam[k] = w, h
         for q, e in ESC.items(): X, Y, (fy, fx) = desenha.lugar(x, y, e); pede.setdefault(k, {})[q, fx, fy] = 1; v.append((q, (q, k, fx, fy), X, Y))
         onde.append(v)
@@ -103,7 +106,7 @@ def cena(c, folhas, amp, sai, p):
     with open(f'{pasta}/relatorio.jsonl', 'w') as f:
         for r in sorted(R, key=lambda r: r['desenho']): f.write(json.dumps(r) + '\n')
     json.dump(arte, open(f'{pasta}/arte.json', 'w'), separators=(',', ':'))
-    print(c, 'camadas fechadas:', amplo_fecha.cena(sai, c, p), flush=True)      # por último: as peças montadas como no jogo
+    print(c, 'camadas fechadas:', amplo_fecha.cena(sai, c, p), flush=True)      # finish with sprites composited as in the game
     return len(R), [r for r in R if 'erro' in r], sum(r['cpu'] for r in R), {q: round(os.path.getsize(f'{pasta}/{q}.bin') / 1e6, 1) for q in ESC}
 
 if __name__ == '__main__':

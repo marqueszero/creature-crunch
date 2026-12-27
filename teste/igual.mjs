@@ -1,6 +1,7 @@
-// Duas versões da página mostram a mesma imagem, ponto a ponto? As duas jogam a mesma partida, nos mesmos trechos de quadros seguidos de cada sala,
-// trocando de arte e mudando a janela de tamanho no caminho, e cada quadro da tela é comparado inteiro; em cada parada, também a foto do navegador.
-// Uso: node teste/igual.mjs --antes pasta [--depois .] [--motor chromium|webkit] [--quadros 5] [--parte 1/3] [--trechos arquivo] [--so "Foyer,Lab"] [--fotos nao] [--tela 1|2|3]     com pouca memória, uma tela por vez: cada página do jogo pede uns 500 MB
+// Compare every pixel of two page versions running the same playthrough. Use consecutive frames from each
+// room, switch art and resize along the way. Compare full frames and browser screenshots at each stop.
+//   node teste/igual.mjs --antes folder [--depois .] [--motor chromium|webkit] [--quadros 5] [--parte 1/3] [--trechos file] [--so "Foyer,Lab"] [--fotos nao] [--tela 1|2|3]
+// On low memory use one screen at a time. Each game page takes about 500 MB.
 import { existsSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { parseArgs } from 'node:util'
@@ -12,7 +13,7 @@ import { servirRede } from './rede.mjs'
 const T = { type: 'string' }, { values: op } = parseArgs({ options: { antes: T, depois: { ...T, default: '.' }, motor: { ...T, default: 'chromium' }, quadros: { ...T, default: '5' }, parte: { ...T, default: '1/1' }, trechos: T, so: T, tela: T, fotos: { ...T, default: 'sim' } } })
 const { semente, fim, cliques } = json(import.meta.dirname, PARTIDA_1996), N = +op.quadros * 6
 
-/** Para cada sala da partida, o trecho em que a tela mais muda. */
+/** Find the segment with the most onscreen changes in each room. */
 function trechos() {
   const jogo = criarJogo({ ...abrirPacote(), semente }), melhor = new Map(), atender = () => { for (let p; (p = jogo.pedido()) && p.tipo !== 'fim';) jogo.responder(p.tipo === 'salvar' ? true : p.botoes === 'ok' ? 'ok' : 'sim') }
   jogo.iniciar(); let t = null, antes = ''
@@ -36,7 +37,7 @@ const tempo = Date.now(); let quadros = 0, fotos = 0, mudaram = 0; const diferen
 try {
   for (const pasta of [op.antes, op.depois]) {
     const servidor = await servirRede({ pasta: resolve(pasta) })
-    for (const [i, [width, height, deviceScaleFactor]] of TELAS.entries()) { // a densidade é da aba: uma aba por tela
+    for (const [i, [width, height, deviceScaleFactor]] of TELAS.entries()) { // pixel density is per tab, so use one tab per screen
       const p = await navegador.newPage({ viewport: { width, height }, deviceScaleFactor }); p.queixas = []; p.on('pageerror', e => p.queixas.push(e.message))
       await p.goto(`${servidor.url}?depurar&semente=${semente}`); await p.waitForFunction('!comecar.disabled', null, { timeout: 60000 }); await p.click('#comecar'); await p.waitForFunction('window.jogo && window.pagina', null, { timeout: 60000 })
       await p.evaluate(async () => {
@@ -58,8 +59,8 @@ try {
   }
   const dois = i => lados.filter(l => l.i === i).map(l => l.p), nosDois = (i, f, a) => Promise.all(dois(i).map(p => p.evaluate(f, a)))
   const conferir = async (onde, [a, b]) => { for (const [n, v] of a.entries()) { quadros++; if (v.split(' ')[1] !== a[n - 1]?.split(' ')[1]) mudaram++; if (v !== b[n]) diferentes.push(`${onde}: ${v} ≠ ${b[n]}`) } }
-  // A página só sabe da janela nova quando o navegador avisa: espera o aviso chegar nas duas, e os 400 ms em que ela resolve o tamanho da arte
-  // (até 23/12 um clique na arte bem nessa hora se perdia: quem prova que não se perde mais é o troca-na-hora).
+  // Wait for both pages to receive the browser resize event, then allow 400 ms for art selection. Until 23
+  // Dec an art toggle during that interval could be lost. troca-na-hora checks the fix.
   const janela = (i, width, height) => Promise.all(dois(i).map(async p => { await p.setViewportSize({ width, height }); await p.waitForFunction(([w, h]) => innerWidth === w && innerHeight === h, [width, height]); await p.evaluate(() => new Promise(ok => requestAnimationFrame(() => requestAnimationFrame(ok)))); await p.waitForTimeout(600) }))
   const foto = async (onde, i) => { if (op.fotos === 'nao') return; const [a, b] = await Promise.all(dois(i).map(async p => { await p.evaluate(() => new Promise(ok => requestAnimationFrame(() => requestAnimationFrame(ok)))); return p.screenshot({ timeout: 120000 }) })); fotos++; if (!a.equals(b)) diferentes.push(`${onde}: a foto do navegador`) }
   for (const t of meus) for (const i of TELAS.keys()) {

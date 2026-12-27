@@ -1,4 +1,4 @@
-// StartTimer: dispara uma vez. Conta só com a cena dele na tela (os da aventura, sempre).
+// StartTimer fires once. Scene timers run only while visible. Adventure timers always run.
 import { passoMs } from './tempo.js'
 
 export function ligar(e, dono, segundos) {
@@ -14,7 +14,7 @@ export function desligar(e, id) {
 export function esquecerCena(e, cena) {
   e.temporizadores.lista = e.temporizadores.lista.filter(t => t.dono.aventura || t.dono.cena !== cena)
 }
-/** Anda um quadro e devolve os que venceram. Vencido que não chegou a ser contado volta no quadro seguinte. */
+/** Advance a frame and return expired timers. Retry any missed notifications next frame. */
 export function avancar(e) {
   const ms = passoMs(e.temporizadores.passos++)
   return e.temporizadores.lista.filter(t => (t.dono.aventura || t.dono.cena === e.cena) && (t.falta -= ms) <= 0)

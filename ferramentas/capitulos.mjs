@@ -1,10 +1,12 @@
-// Faz os dados da tela de capítulos a partir do pacote, da partida de 1996 e de capitulos.json (a lista escrita à mão: nomes, ordem, foto).
-//   node ferramentas/capitulos.mjs                refaz tudo: estados e imagens (as que já existem e não mudaram ficam)
-//   node ferramentas/capitulos.mjs --confere      não grava: diz se o que está gravado ainda é o que o motor de hoje faz
-//   node ferramentas/capitulos.mjs --fotos        refaz também todas as imagens
-// Saída (CAPITULOS=pasta, ou dados/capitulos), fora do git. A foto sai com a arte redesenhada se ela existir em dados/pacote-4k; sem ela, com a de 1996.
-//   lista.json      { motor, capitulos: [{ id, pt, en, cena, luz, momentos: [{ id, pt, en, cena, clique?, vem? }] }] }
-//   e/<id>.json     o estado do motor, o mesmo de um save          m/<id>.webp   a imagem (800 × 600 capítulo, 320 × 240 momento)
+// Build chapter data from the package, the 1996 playthrough and capitulos.json (hand-picked
+// names, order and thumbnails).
+//   node ferramentas/capitulos.mjs             Rebuild states and changed thumbnails.
+//   node ferramentas/capitulos.mjs --confere   Check stored data against the current engine without writing.
+//   node ferramentas/capitulos.mjs --fotos     Also regenerate every thumbnail.
+// CAPITULOS sets the output directory outside Git. Use redrawn art when available, otherwise 1996 art.
+//   lista.json     { motor, capitulos: [{ id, pt, en, cena, luz, momentos: [{ id, pt, en, cena, clique?, vem? }] }] }
+//   e/<id>.json    Engine state in save format.
+//   m/<id>.webp    Thumbnail (800×600 for chapters, 320×240 for moments).
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
@@ -17,15 +19,18 @@ import { abrir } from '../teste/navegador.mjs'
 import { anda, atender, pontosDaPartida, refazer } from './momentos-acha.mjs'
 
 export const SAIDA = process.env.CAPITULOS ?? join(DADOS, 'capitulos')
-const ANTES = 12 // meio segundo de sala antes do clique que faz o momento
+const ANTES = 12 // half a second in the room before the click that triggers the moment
 const resumo = t => createHash('sha1').update(t).digest('hex').slice(0, 10)
 
-/** Tudo o que se grava, menos as imagens: { lista, estados: Map(id → texto), fotos: Map(id → { estado, chave, w, h }) }. */
+/**
+ * Everything except images. Return lista (index), estados (ID to state text) and fotos (ID to { estado, chave,
+ * w, h } for state, key and dimensions).
+ */
 export function montar(pacote = abrirPacote(PASTA, 'pt')) {
   const escrito = json(import.meta.dirname, 'capitulos.json'), estados = new Map(), fotos = new Map()
   const fotografar = (id, jogo, w, corte = [0, 0, 640, 480]) => { const estado = JSON.stringify(jogo.salvar()); fotos.set(id, { estado, w, h: w * .75, corte, chave: resumo(JSON.stringify([jogo.quadro().fundo, jogo.quadro().camadas, w, corte])) }) }
 
-  // Os capítulos: uma volta só pela partida.
+  // Build all chapters in one pass through the playthrough.
   const { semente, cliques } = json(import.meta.dirname, '../teste/partida-1996.json'), j = criarJogo({ ...pacote, semente })
   const naPartida = [...escrito.capitulos, ...escrito.momentos.filter(m => m.r.q !== undefined).map(m => ({ ...m, quadro: m.r.q }))], cenaDe = new Map()
   const entra = Map.groupBy(naPartida, c => c.quadro), foto = Map.groupBy(naPartida, c => c.quadro + c.foto)
@@ -42,8 +47,9 @@ export function montar(pacote = abrirPacote(PASTA, 'pt')) {
 
   const pontos = pontosDaPartida(pacote), momentos = new Map(escrito.capitulos.map(c => [c.id, []]))
   for (const m of escrito.momentos) {
-    if (m.r.q !== undefined) { momentos.get(m.em).push({ id: m.id, pt: m.pt, en: m.en, cena: cenaDe.get(m.id) }); continue } // da abertura e do final: é só um ponto da partida
-    // `de`: quadro em que começa; sem ele, meio segundo antes do clique. `foto`: quadros depois do começo.
+    if (m.r.q !== undefined) { momentos.get(m.em).push({ id: m.id, pt: m.pt, en: m.en, cena: cenaDe.get(m.id) }); continue } // intro and ending entries each use one point in the playthrough
+    // `de` sets the start frame, defaulting to half a second before the click. `foto` offsets the thumbnail
+    // in frames from that start.
     const ultimo = m.r.h.at(-1), jogo = refazer(pacote, pontos, m.r, m.de ?? Math.max(pontos[m.r.i].quadro, m.r.h.at(-2)?.[0] ?? 0, ultimo[0] - ANTES)), comeco = jogo.estado().quadros
     const clique = ultimo && ultimo[0] >= comeco ? ultimo.slice(0, 4) : null, cena = jogo.quadro().cena, vem = new Set()
     estados.set(m.id, JSON.stringify(jogo.salvar()))
@@ -60,7 +66,7 @@ export function montar(pacote = abrirPacote(PASTA, 'pt')) {
 
 const gravar = (f, dados) => { writeFileSync(f + '.novo', dados); renameSync(f + '.novo', f) }
 
-/** O que há de velho na pasta, em frases; vazio = tudo em dia. */
+/** Describe stale files in the directory. An empty result means everything is current. */
 export function conferir(pasta = SAIDA, { lista, estados, fotos } = montar()) {
   const saida = [], ler = f => existsSync(join(pasta, f)) ? readFileSync(join(pasta, f), 'utf8') : null, gravada = JSON.parse(ler('lista.json') ?? 'null')
   if (!gravada) return ['não há lista.json']
@@ -116,6 +122,6 @@ if (process.argv[1] === import.meta.filename) {
   for (const c of lista.capitulos) c.luz = luzes[c.id]
   gravar(join(SAIDA, 'lista.json'), JSON.stringify(lista))
   gravar(join(SAIDA, '.fotos.json'), JSON.stringify(Object.fromEntries([...fotos].map(([id, f]) => [id, f.chave]))))
-  for (const [d, fim] of [['e', '.json'], ['m', '.webp']]) for (const f of readdirSync(join(SAIDA, d))) if (!estados.has(f.replace(fim, ''))) rmSync(join(SAIDA, d, f)) // momento que saiu da lista
+  for (const [d, fim] of [['e', '.json'], ['m', '.webp']]) for (const f of readdirSync(join(SAIDA, d))) if (!estados.has(f.replace(fim, ''))) rmSync(join(SAIDA, d, f)) // moment removed from the list
   console.log(`${conta}, ${faltam.size} imagens novas, ${((Date.now() - comeco) / 1000).toFixed(0)} s em ${SAIDA}`)
 }

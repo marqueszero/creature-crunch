@@ -1,12 +1,14 @@
-"""Laboratório largo: a lateral continuada (lab_frente.py) encontra o desenho de 1996 linha por linha. Cada contorno que cruza a borda antiga é medido dos dois lados;
-a diferença de altura entorta só a lateral, e some em uns 12 pontos. costura(im, x) → im."""
+"""Join the extended lab sides (lab_frente.py) to the 1996 art row by row. Measure each outline crossing the
+old edge on both sides. Warp only the extension to match heights and taper the offset over about 12 points.
+costura(im, x) returns im."""
 import numpy as np
 from scipy import ndimage as ndi
 
 def tinta(im): a = im.astype(np.float32); return np.clip((95 - a[..., :3].max(-1)) / 80, 0, 1) * a[..., 3] / 255
 
 def riscos(t, cols):
-    """Linhas que passam pelas colunas dadas (a primeira é a da borda): [(altura na borda, inclinação por coluna, grossura)]."""
+    """Lines crossing the given columns, starting at the edge. Return (edge height, slope
+    per column, width) tuples."""
     def runs(c):
         v = t[:, c]; L, n = ndi.label(v > .3); return [(float((v[L == k] * np.nonzero(L == k)[0]).sum() / v[L == k].sum()), float(v[L == k].sum())) for k in range(1, n + 1)]
     R = [runs(c) for c in cols]; S = []
@@ -23,24 +25,24 @@ def premul(a): a = a.astype(np.float32); return np.dstack([a[..., :3] * a[..., 3
 def desfaz(a): return np.dstack([np.where(a[..., 3:] > 0, a[..., :3] * 255 / np.maximum(a[..., 3:], 1e-3), 0), a[..., 3]]).round().clip(0, 255).astype(np.uint8)
 
 def lado(im, b, estragada, nome=''):
-    """b = coluna onde o palco começa, com a lateral à esquerda dela (0 < b)."""
+    """b is the first stage column. The extension lies to its left (b > 0)."""
     t = tinta(im); D = riscos(t, range(b + 1, b + 6)); F = riscos(t, range(b - 1, b - 6, -1)); P = []
     for y, s, g in D:
-        y -= s                                              # as duas medidas valem para x = b: a de dentro começa em b+1
+        y -= s                                              # evaluate both fits at x = b, even though interior sampling starts at b+1
         c = [z for z in F if abs(z[0] - y) < 2.4 and abs(z[1] + s) < 1.3]
         if c: z = min(c, key=lambda z: abs(z[0] - y)); P.append((z[0], y - z[0], z[2], g))
-    P = [p for p in P if min(P, key=lambda z: (z[0] != p[0], abs(z[1]))) == p]      # uma linha só encontra uma
+    P = [p for p in P if min(P, key=lambda z: (z[0] != p[0], abs(z[1]))) == p]      # each stroke can match only one other stroke
     if not P: P = [(0., 0., 0., 0.)]
     P.sort(); Y = np.arange(im.shape[0]); dy = np.interp(Y, [p[0] for p in P], [p[1] for p in P]); perto = np.min([np.abs(Y - p[0]) for p in P], 0); dy *= np.clip(1.6 - perto / 25, 0, 1)
     x = np.arange(b); k = np.exp(-((b - 1 - x) / 11.) ** 1.5); yy, xx = np.meshgrid(Y, x, indexing='ij'); o = premul(im)
     z = np.stack([ndi.map_coordinates(o[:, :b, c], [yy - dy[:, None] * k[None], xx], order=1, mode='nearest') for c in range(4)], -1); m = (np.abs(dy[:, None] * k[None]) > .04)[..., None]
     o[:, :b] = np.where(m, z, o[:, :b])
-    if estragada: o[:, b] = (o[:, b - 1] + o[:, b + 1]) / 2          # a coluna 0 do palco saiu estragada do disco
+    if estragada: o[:, b] = (o[:, b - 1] + o[:, b + 1]) / 2          # stage column 0 is corrupt on disc
     if nome: print(nome, [tuple(round(v, 2) for v in p) for p in P])
     return desfaz(o)
 
 def barra(im, x, y):
-    """510: a base do mostrador grande, refeita na reta das duas linhas que o palco traz (medidas nas colunas 626 a 639)."""
+    """510. Rebuild the large dial base by extending the two lines measured in stage columns 626–639."""
     from lab_frente import Folha, MESA, ARO
     f = Folha(640, x + im.shape[1], y + im.shape[0]); f.a[y:, :] = premul(im[:, 640 - x:]) / 255
     f.cor([(639, 445), (639, 457), (646.6, 467), (651, 464), (651, 460)], MESA, True); d = [(639.5, 441.5), (650.2, 460.2)]; e = [(639.5, 447.4), (647.6, 461.8), (650.2, 460.2)]

@@ -1,4 +1,5 @@
-// Quantos desenhos aparecem sem ter sido pedidos antes, na partida de partida-1996.json. Uso: node teste/adiante.mjs [quadros] [detalhes de tal cena]
+// Count drawings displayed without a prior request during partida-1996.json.
+//   node teste/adiante.mjs [frames] [scene for details]
 import { criarJogo } from '../motor/jogo.js'
 import { adiante } from '../web/arte.js'
 import { abrirPacote, json, PARTIDA_1996 } from './pacote.mjs'

@@ -1,13 +1,13 @@
-"""Peças que se encostam: monta quadros da partida com o pacote novo e com o de 1996 e procura fresta que não havia.
-Fresta: ponto coberto por inteiro em 1996, com os vizinhos também, onde a pilha de peças nova deixa ver o fundo. Só conta perto de onde duas peças se encontram.
-Uso: encosto.py PASTAS(lote ou pacote) quadros.json SAIDA.json [cena …]"""
+"""Composite playthrough frames from both packages and look for new gaps where sprites meet.
+Count exposed background near joins only where the original point and all its neighbors were fully covered.
+  encosto.py DIRS(batch or package) quadros.json OUTPUT.json [scene …]"""
 import sys, os, io, json, glob
 import numpy as np
 from scipy import ndimage as ndi
 from PIL import Image
 from multiprocessing import Pool
 from recorta import RAIZ, acerta
-M = json.load(open(RAIZ + '/midia.json'))['cenas']; PLANTA = int(os.environ.get('CC_PLANTA', 0)); ONDE = {};   # CC_PLANTA=2 empurra metade das peças, para provar que ele acusa
+M = json.load(open(RAIZ + '/midia.json'))['cenas']; PLANTA = int(os.environ.get('CC_PLANTA', 0)); ONDE = {};   # CC_PLANTA=2 shifts half the sprites to test detection
 ARTE = {}; FOLHA = {}
 def pasta(L):
     for d in glob.glob(L + '/parte-*/*') + glob.glob(L + '/cenas/*'):
@@ -24,7 +24,7 @@ def velha(c, d):
         FOLHA[k] = np.asarray(Image.open(k).convert('RGBA'))
     return acerta(FOLHA[k][sy:sy + h, sx:sx + w].copy(), x), x, y
 def pilha(P, W, H):
-    """Quanto a pilha cobre, quantas peças passam no ponto (alfa > 0) e a cor sobre cinza."""
+    """Return total coverage, number of overlapping sprites (alpha > 0) and color over gray."""
     cob = np.zeros((H, W), np.float32); n = np.zeros((H, W), np.uint8); cor = np.full((H, W, 3), 128, np.float32); soma = np.zeros((H, W), np.float32)
     for p in P:
         if p is None: continue
@@ -43,7 +43,7 @@ def um(a):
     if k:
         o = ndi.find_objects(L_); m = ndi.sum(1 - c1, L_, range(1, k + 1))
         for i in np.argsort(-m)[:6]: A.append((round(float(m[i]), 1), int(o[i][1].start / e), int(o[i][0].start / e), o[i][1].stop - o[i][1].start, o[i][0].stop - o[i][0].start))
-    # a cor montada, reduzida, contra a de 1996: na junta tem de errar o mesmo que dentro das peças
+    # compare the downsampled composite to 1996. Error at joins should match sprite interiors.
     im = np.asarray(Image.fromarray(r1.round().astype(np.uint8)).resize((640, 480), Image.BOX), np.float32); d = np.abs(im - r0).mean(-1); D = ndi.minimum_filter(c0, 3) > .99
     j = D & (ndi.maximum_filter(n0, 3) != ndi.minimum_filter(n0, 3)); i = D & ~j
     return dict(cena=cena, quadro=q, pontos=int(dentro.sum()), frestas=int(f.sum()), vaza=round(float((1 - c1)[f].sum()), 1), pior=A, junta=round(float(d[j].mean()) if j.any() else 0, 2), dentro=round(float(d[i].mean()) if i.any() else 0, 2))

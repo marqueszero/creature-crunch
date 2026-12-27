@@ -1,5 +1,5 @@
-// O pacote em outra língua: o daqui com os sons, e as poucas rotinas, de `idiomas/<lingua>.json` por cima.
-// Sem navegador: a página e os testes do Node usam o mesmo. O pacote daqui não muda.
+// Overlay the sounds and few changed routines from `idiomas/<lingua>.json` on the base package.
+// Share this browser-independent code with Node tests. Keep the base package intact.
 export function vestirLingua({ roteiro, midia }, outra) {
   const m = { ...midia, cenas: { ...midia.cenas }, global: { ...midia.global, sons: { ...midia.global.sons, ...outra.global } } }
   for (const [nome, sons] of Object.entries(outra.cenas)) m.cenas[nome] = { ...midia.cenas[nome], sons: { ...midia.cenas[nome].sons, ...sons } }

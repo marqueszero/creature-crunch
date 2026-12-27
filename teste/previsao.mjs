@@ -1,6 +1,7 @@
-// A cópia que anda na frente (web/previsao.js) acerta? Refaz a partida até os créditos e compara cada quadro previsto com o que aconteceu.
-// Conta também os quadros com desenho que ninguém pediu antes, os segundos entre saber de uma cena e entrar nela, e o tempo gasto.
-// Uso: node teste/previsao.mjs [quadros à frente 12]
+// Check lookahead in web/previsao.js. Replay to the credits and compare predicted and actual frames.
+// Count frames containing unrequested images, measure advance notice before scene
+// entry and record elapsed time.
+//   node teste/previsao.mjs [frames ahead, default 12]
 import { criarJogo } from '../motor/jogo.js'
 import { criarPrevisao } from '../web/previsao.js'
 import { abrirPacote, json, PARTIDA_1996 } from './pacote.mjs'

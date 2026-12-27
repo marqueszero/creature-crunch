@@ -1,4 +1,5 @@
-"""Folha de cada cenário: 1996 à esquerda (ponto a ponto), o novo à direita. Uso: folha_cenarios.py PASTA_DOS_FUNDOS SAIDA [cena …]"""
+"""One sheet per background with the original pixel grid on the left and the new art on the right.
+  folha_cenarios.py BACKGROUND_DIR OUTPUT [scene …]"""
 import sys, os
 from PIL import Image
 from multiprocessing import Pool

@@ -1,4 +1,4 @@
-# Peças do Bedroom 2. Ver amplo_tracos.py e comum_b.py.
+# Bedroom 2 sprites. See amplo_tracos.py and comum_b.py.
 from tracos.comum_b import *
 D = {
  1068: retoque([[(234.4, 334), (240, 333), (243.4, 334), (243.4, 336.6), (240, 338.6), (234.6, 337)]], tr=[risco((245.4, 335.3), (242.6, 334.5), (240, 335.2), quina=[(239.6, 337.4), (238, 334.9), (237.4, 337.2), (235.6, 335)])]),
@@ -7,7 +7,7 @@ D = {
 }
 def _nariz(k=()): return fala([[(144.4, 329.4), (146, 327.6), (149, 327), (150.2, 327.4), (150.9, 329), (150.6, 330.4), (146, 331)]], cheio=[(elipse(147.7, 328.9, 2.7, 1.35, -6), PELE)], tr=[(liso((150, 326.2), (150.5, 328.6), (151.7, 331.4)), .74), (junta(elipse(147.7, 328.9, 2.7, 1.35, -6), elipse(147.7, 328.9, 2.7, 1.35, -6)[:1]), .66)])
 D |= {i: _nariz() for i in (1169, 1170, 1171, 1172, 1173)}
-# Segunda volta (23/12): o «M» no canto da boca e o nariz aberto onde só havia rabisco ou mancha.
+# 23 Dec follow-up. Restore the M at the mouth corner and open nose where only scribbles or stains remained.
 D |= {
  107: junto(canto((555, 352.9), (558.5, 352.3), L=5.2, h=2, d=2, s=1), narina(557.9, 348.3, 1.7, .9, -10, folga=.9)),
  898: narina(141.6, 339.8, 2, 1, -6),

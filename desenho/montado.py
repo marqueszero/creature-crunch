@@ -1,5 +1,7 @@
-"""Folha de quadros montados: 1996, a arte nova e os dois lugares que mais diferem, de perto. O fundo é o de 1996 onde o novo ainda não existe.
-Uso: montado.py PASTA quadros.json SAIDA.jpg cena:n [cena:n …]   (n = qual dos quadros guardados da cena)"""
+"""Sheet of composited frames showing 1996, new art and close-ups of the two largest differences. Use the
+original background until a new one exists.
+  montado.py DIR quadros.json OUTPUT.jpg scene:n [scene:n …]
+n selects a saved frame from that scene."""
 import sys, os, json
 import numpy as np
 from scipy import ndimage as ndi
@@ -17,7 +19,7 @@ def um(a):
     f1 = Image.open(g).convert('RGBA') if g else f0.resize((2880, 2160), 3)
     v = sobre(f0, [velha(*x) for x in cam]).convert('RGB'); z = sobre(f1, [nova(*x, 'g') for x in cam]).convert('RGB')
     m = np.asarray(z.resize((640, 480), Image.BOX), np.float32); d = np.abs(m - np.asarray(v, np.float32)).mean(-1)
-    if not g or True: d = d * (encosto.pilha([velha(*x) for x in cam], 640, 480)[0] > .5)   # só as peças: o fundo tem a sua folha
+    if not g or True: d = d * (encosto.pilha([velha(*x) for x in cam], 640, 480)[0] > .5)   # compare only sprites. Backgrounds have their own sheet.
     b = ndi.uniform_filter(d, (36, 48)); o = Image.new('RGB', (4 * 470, 352)); o.paste(v.resize((466, 350), 3), (0, 0)); o.paste(z.resize((466, 350), 3), (470, 0)); onde = []
     for k in (0,):
         y, x = np.unravel_index(b.argmax(), b.shape); x0, y0 = min(max(x - 48, 0), 544), min(max(y - 36, 0), 408); onde.append((int(x), int(y), round(float(b.max()), 1))); c = (x0, y0, x0 + 96, y0 + 72)

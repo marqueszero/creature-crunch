@@ -1,6 +1,7 @@
-// Descobre como chegar aos créditos pelas regras de 1996 e grava teste/partida-1996.json, que partida.mjs refaz.
-// Segue as 150 ações do gabarito; onde o original não aceita o clique, espera, procura outro ponto que faça o
-// mesmo ou clica antes no que o libera (roupas que escondem a passagem, por exemplo).
+// Find a path to the credits under the 1996 rules and save it in teste/partida-1996.json
+// for partida.mjs to replay.
+// Follow all 150 reference actions. If a click fails, wait, find another point with the same effect or clear
+// an obstacle first (such as clothes hiding a passage).
 //   node teste/caminho.mjs [--semente 1]
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -17,14 +18,14 @@ function atender(j) {
 }
 const anda = j => { j.avancar(); atender(j) }
 const quieto = j => { const e = j.estado(), m = e.midias[e.cena]; return j.livre() && !m.esperas.length && !m.avisos.length && !e.avisosSom.length }
-/** Até nada mais estar para acontecer; se algo ficar preso para sempre, basta o cursor. */
+/** Wait until events settle. If something runs forever, wait only for the cursor. */
 function assentar(j) {
   for (let n = 0; n < PRAZO && !quieto(j) && !j.fim(); n++) { if (n > 900 && j.livre()) return true; anda(j) }
   return j.livre() || j.fim()
 }
 const copia = j => { const c = criarJogo(pacote); c.restaurar(j.salvar()); return c }
 
-/** Um ponto por ator (ou fundo) em que o original aceita clique. */
+/** Find one accepted click point per actor or background under the original rules. */
 function alvos(j) {
   const vistos = new Map()
   for (let y = 4; y < 480; y += 8) for (let x = 4; x < 640; x += 8) {
@@ -39,7 +40,7 @@ function direto(j, a, botao, quem) {
   return alvos(j).find(p => efeito(j, p, botao) === quem)
 }
 
-/** Lista de cliques que terminam na ação pedida, com até `fundo` cliques de preparo. */
+/** Find a sequence ending in the requested action with up to `fundo` (depth) setup clicks. */
 function procurar(j, a, botao, quem, fundo) {
   const p = direto(j, a, botao, quem)
   if (p) return [{ ...p, botao, quem }]
@@ -60,8 +61,9 @@ function procurar(j, a, botao, quem, fundo) {
 }
 
 /**
- * Segue as ações do gabarito a partir de `desde` até os créditos. `depoisDe(i, jogo, passo)` é chamado duas vezes por ação:
- * logo depois do clique e com tudo assentado. Devolve { cliques, jogo, fim, acao, cena, motivo }.
+ * Follow reference actions from `desde` (start) to the credits. Call `depoisDe(i, jogo, passo)` twice per
+ * action, just after the click and once settled. Return { cliques, jogo, fim, acao, cena, motivo } (clicks,
+ * game, end, action, scene, reason).
  */
 export function seguir({ pacote: p, acoes, semente = 1, jogo, desde = 0, depoisDe, conta }) {
   pacote = p

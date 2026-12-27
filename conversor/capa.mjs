@@ -1,5 +1,5 @@
-// A capa que o CD mostra ao entrar no computador (GAMETRUE.BMP, 354 × 354) vira pacote/capa.png.
-// Uso: node conversor/capa.mjs
+// Convert the CD insertion screen (GAMETRUE.BMP, 354×354) to pacote/capa.png.
+//   node conversor/capa.mjs
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { rodar } from './midia/saida.mjs'

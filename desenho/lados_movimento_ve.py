@@ -1,5 +1,7 @@
-"""O quadro como a página o mostra em tela larga, em 1×, para olhar o corte. Uso: lados_movimento_ve.py RAIZ SAIDA.png pasta:lado:desenho … (RAIZ = lados/, com 1x/ e estados.json)
-Um retângulo por caso: a emenda no meio, 107 pontos de lateral e 150 de palco, 2×. `quadro` serve também à prova."""
+"""Inspect cuts in 1× widescreen frames as rendered by the browser.
+  lados_movimento_ve.py ROOT OUTPUT.png folder:side:drawing …
+ROOT is lados/ with 1x/ and estados.json. Each 2× crop spans the seam with 107 side points and 150 stage
+points. The test also uses quadro (frame)."""
 import sys
 import numpy as np
 from PIL import Image, ImageDraw

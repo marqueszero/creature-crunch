@@ -1,6 +1,7 @@
-// A arte redesenhada no relógio de verdade: quanto o quadro espera pelas imagens, quanto a tela engasga e quanta memória o navegador usa.
-// Anda a partida de partida-1996.json até entrar na cena, e dali joga `--segundos` com os cliques dela, no Chrome e no Safari (WebKit).
-// Uso: PLAYWRIGHT=pasta do playwright-core node teste/ritmo-arte.mjs [endereço] [--cenas "Foyer,Lab"] [--motor webkit|chromium] [--arte nova|1996] [--tela 1470x860@2] [--segundos 20]
+// Measure real-time image waits, stutter and browser memory with redrawn art.
+// Replay partida-1996.json until scene entry, then use its clicks for --segundos seconds in
+// Chrome and WebKit (Safari).
+//   node teste/ritmo-arte.mjs [URL] [--cenas "Foyer,Lab"] [--motor webkit|chromium] [--arte nova|1996] [--tela 1470x860@2] [--segundos 20]
 import { execFileSync } from 'node:child_process'
 import { parseArgs } from 'node:util'
 import { criarJogo } from '../motor/jogo.js'
@@ -13,13 +14,13 @@ const [width, height, dpr] = op.tela.split(/[x@]/).map(Number), { semente, fim, 
 const dormir = ms => new Promise(ok => setTimeout(ok, ms))
 const atender = j => { for (let p; (p = j.pedido()) && p.tipo !== 'fim';) j.responder(p.tipo === 'salvar' ? true : p.botoes === 'ok' ? 'ok' : 'sim') }
 
-// Para cada cena, o trecho da partida em que mais pontos passam pela tela.
+// Find the playthrough segment with the most pixels drawn in each scene.
 const jogo = criarJogo({ ...abrirPacote(), semente }), querem = op.cenas.split(','), N = 24 * op.segundos, janelas = new Map(), midia = abrirPacote().midia
 jogo.iniciar()
 let trecho = null
 for (let q = 0, i = 0; q < fim; q = jogo.estado().quadros) {
   const cena = jogo.cenas().atual
-  if (q % 120 === 0) { // um candidato a cada 5 s; guarda o mais pesado de cada cena
+  if (q % 120 === 0) { // sample a candidate every 5 s and keep the busiest one per scene
     trecho = querem.includes(cena) ? { cena, de: q, sv: JSON.stringify(jogo.salvar()), vistos: new Set(), pontos: 0 } : null
     if (trecho) janelas.set(cena, [...janelas.get(cena) ?? [], trecho])
   }
@@ -31,7 +32,7 @@ for (let q = 0, i = 0; q < fim; q = jogo.estado().quadros) {
 const nosso = NOSSOS[op.motor]
 const processos = () => new Map(execFileSync('ps', ['-axo', 'pid=,command='], { encoding: 'utf8', maxBuffer: 1e8 }).split('\n').filter(l => nosso.test(l)).map(l => [+l.trim().split(' ')[0], l]))
 const antes = processos()
-// A conta do macOS (phys_footprint), a mesma do Monitor de Atividade, somada nos processos que esta medida abriu.
+// Sum macOS phys_footprint (the Activity Monitor metric) over the processes started for this measurement.
 const memoria = () => { let mb = 0; for (const pid of processos().keys()) if (!antes.has(pid)) try { const m = execFileSync('footprint', [`${pid}`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).match(/Footprint: ([\d.]+) (KB|MB|GB)/); mb += m[1] * { KB: 1e-3, MB: 1, GB: 1e3 }[m[2]] } catch {} return Math.round(mb) }
 
 const navegador = await playwright(op.motor)

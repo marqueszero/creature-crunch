@@ -1,5 +1,7 @@
-"""Junta o lote dos desenhos, os cenários e as salas largas no pacote que o jogo lê, e confere tudo contra o midia.json.
-Uso: junta.py LOTE FUNDOS DESTINO [--parcial]   DESTINO/indice.json = {versao, cenas: {nome: {pasta, fundo, largo, g, p}}}; g e p são os bytes que a cena baixa."""
+"""Combine the drawing batch, backgrounds and wide rooms into the game package and check against midia.json.
+  junta.py BATCH BACKGROUNDS DEST [--parcial]
+DEST/indice.json contains {versao, cenas: {name: {pasta, fundo, largo, g, p}}} for version and scenes with
+folder, background, wide flag and download byte counts g and p."""
 import sys, os, json, glob, shutil
 from recorta import RAIZ
 if __name__ == '__main__':

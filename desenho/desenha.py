@@ -1,4 +1,4 @@
-"""Original pequeno → desenho novo a 4,5 vezes, RGBA."""
+"""Redraw a small original at 4.5× in RGBA."""
 import numpy as np
 from scipy import ndimage as ndi
 from PIL import Image
@@ -9,15 +9,15 @@ PRETO = np.array([8, 5, 4], np.float32)
 ESCALA = 4.5
 
 def compoe(tin, campos, pal, h, w, e=ESCALA, manchas=(), tinta=PRETO, linhas=(), opaco=None, fase=(0., 0.), folga=0):
-    """Curvas da tinta + distâncias das cores → RGBA. As cores são lidas em 3×3 por pixel.
-    fase = (y, x) em pixels novos: quanto o canto do desenho cai depois do começo do pixel (4,5 não é inteiro).
-    folga = pontos que `campos` e `opaco` têm a mais de cada lado."""
+    """Render ink curves and color distances to RGBA with 3×3 color samples per pixel.
+    fase gives the (y, x) offset of the drawing corner within a new pixel because 4.5 is fractional.
+    folga gives the extra points on each side of campos (fields) and opaco (opacity)."""
     H, L = int(np.ceil(h * e + fase[0] - 1e-6)), int(np.ceil(w * e + fase[1] - 1e-6)); n = 3; f = traco.F; d = np.array([fase[1], fase[0]]) / e
     pinta = lambda cs: contorno.pinta([c + d for c in cs], H, L, e)[..., None]
     t = pinta(tin)
     yy = (((np.arange(H * n) + .5) / n - fase[0]) / e + folga) * f - .5; xx = (((np.arange(L * n) + .5) / n - fase[1]) / e + folga) * f - .5
     h, w = campos.shape[0] // f, campos.shape[1] // f
-    # cor que encosta em outra sem linha no meio é mancha: pintada por cima, com curva própria
+    # trace touching colors without separating ink as patches with their own curves and overlay them
     fora = {k for k, _ in manchas}
     if campos.shape[-1] == 1: rot = np.zeros((H * n, L * n), np.uint8)
     else:
@@ -28,15 +28,15 @@ def compoe(tin, campos, pal, h, w, e=ESCALA, manchas=(), tinta=PRETO, linhas=(),
             if best is None: best = z; rot = np.full(z.shape, k, np.uint8)
             else:
                 m = z > best; rot[m] = k; best[m] = z[m]
-        if opaco is not None:                               # onde o original é opaco não pode sobrar vazio: entra a cor mais perto, mesmo que seja mancha
+        if opaco is not None:                               # preserve original opacity by using the nearest color, including patch colors
             j, i = np.nonzero((rot == 0) & opaco[np.clip(((yy + .5) / f).astype(int), 0, h - 1)][:, np.clip(((xx + .5) / f).astype(int), 0, w - 1)])
             if len(j): rot[j, i] = 1 + campos[np.clip((yy[j] + .5).astype(int), 0, h * f - 1), np.clip((xx[i] + .5).astype(int), 0, w * f - 1), 1:].argmax(-1)
-    cor = np.vstack([[0, 0, 0, 0], pal]).astype(np.float32); cor[:, 3] /= 255; cor[:, :3] *= cor[:, 3:]   # premultiplicado
+    cor = np.vstack([[0, 0, 0, 0], pal]).astype(np.float32); cor[:, 3] /= 255; cor[:, :3] *= cor[:, 3:]   # premultiplied
     P = cor[rot].reshape(H, n, L, n, 4).mean((1, 3))
     for k, cs in manchas:
         m = pinta(cs); P = P * (1 - m) + cor[k] * m
     A = t + (1 - t) * P[..., 3:]; C = tinta * t + P[..., :3] * (1 - t)
-    for c, cs in linhas:                                     # traço de cor, solto: mesmo pincel, outra tinta
+    for c, cs in linhas:                                     # standalone colored stroke with the same brush and different ink
         m = pinta(cs); A = m + (1 - m) * A; C = np.asarray(c, np.float32) * m + C * (1 - m)
     rgb = np.where(A > 0, C / np.maximum(A, 1e-4), 0)
     return np.dstack([rgb, A * 255]).round().clip(0, 255).astype(np.uint8)
@@ -48,14 +48,14 @@ def _bil(z, yy, xx):
     a = z[y0] * (1 - ty) + z[y0 + 1] * ty
     return a[:, x0] * (1 - tx) + a[:, x0 + 1] * tx
 
-M = 4                                                       # folga em volta, para a curva não bater na borda
+M = 4                                                       # add padding to keep the curve clear of the edge
 
 def emoldura(im, m=M):
-    """Folga em volta. Onde o desenho foi cortado reto na borda (cor cheia encostada nela), ele continua folga adentro:
-    assim a curva não arredonda o corte e a peça vizinha encosta sem fresta. Silhueta, que sempre tem tinta na beira, não continua."""
+    """Extend solid fills cut off at a straight edge into the padding. This keeps the curve square so adjacent
+    sprites meet without gaps. Leave ink-edged silhouettes alone."""
     o = np.pad(im, ((m, m), (m, m), (0, 0)))
     for lado in range(4):
-        v = np.rot90(o, lado); b = v[m, m:-m].astype(int)      # uma beira de cada vez, deitada em cima
+        v = np.rot90(o, lado); b = v[m, m:-m].astype(int)      # handle one edge at a time, rotated to the top
         cor = (b[:, 3] >= 250) & (b[:, :3].max(1) > 70); cor = ndi.binary_opening(cor, np.ones(2))
         if not cor.any(): continue
         fica = ndi.binary_dilation(cor, iterations=3) & (b[:, 3] > 0); v[:m, m:-m][:, fica] = v[m, m:-m][fica]
@@ -71,16 +71,16 @@ def desenha(im, pal, polir=None, firme=None, voltas=16, fase=(0., 0.), **kw):
     pal = regua.junta_paletas(pal, regua.paleta([im], minimo=5))
     W, res, P, pal = regua.separa(im, pal)
     tinta = np.maximum(P[0, :3] * 255, PRETO).astype(np.float32)
-    pal = pal.copy()                                        # a paleta diz qual cor é; o tom exato é o deste desenho
+    pal = pal.copy()                                        # identify the color from the palette and take the exact shade from this drawing
     for k in range(2, W.shape[2]):
         m = (W[..., k] > .97) & (im[..., 3] > 250)
         if m.sum() >= 8 and pal[k - 2, 3] >= 250: pal[k - 2, :3] = np.median(im[m][:, :3], 0)
-    # duas cores que ninguém distingue (até 8 em 255) viram uma, a que ocupa mais: senão a área lisa sai manchada
+    # merge indistinguishable colors (within 8 of 255) into the more common one to avoid blotchy fills
     soma = W.sum((0, 1)); W = W.copy()
     for k in sorted(range(2, W.shape[2]), key=lambda k: soma[k]):
         perto = [j for j in range(2, W.shape[2]) if j != k and (soma[j], j) > (soma[k], k) and np.abs(pal[j - 2] - pal[k - 2]).max() <= 8]
         if soma[k] and perto: j = max(perto, key=lambda j: soma[j]); W[..., j] += W[..., k]; W[..., k] = 0; soma[j] += soma[k]; soma[k] = 0
-    # só as cores que este desenho usa seguem adiante
+    # keep only colors used in this drawing
     usa = [k for k in range(W.shape[2]) if k < 2 or W[..., k].sum() > .25]; cheia, W = W, W[..., usa]; pal_ = pal
     pal = pal[[k - 2 for k in usa[2:]]]
     fios, W = pena.tubos(W, im)
@@ -102,7 +102,8 @@ def desenha(im, pal, polir=None, firme=None, voltas=16, fase=(0., 0.), **kw):
     return out, dict(opaco=opaco, linhas=lin, manchas=man, tinta=tinta, emendas=emendas, W=W0[M:-M, M:-M], res=res[M:-M, M:-M], phi=phi, curvas=c, campos=campos, pal=pal, cheia=pal_, eixos=[c - [M, M, 0] for c in eixos])
 
 def paleta_cena(cena, n=400):
-    """Cores chapadas da cena inteira, guardadas em disco: olho e dente de 3 pontos têm a cor dita por outro desenho."""
+    """Cache flat colors for the whole scene on disk. Other drawings supply the colors of
+    tiny 3-point eyes and teeth."""
     import json, os, random
     from recorta import MIDIA, desenho
     onde = os.path.join(os.environ.get('CC_TMP', os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'dados', 'tmp')) + '/paletas', MIDIA['cenas'][cena]['pasta'] + '-v3.json')
@@ -112,22 +113,24 @@ def paleta_cena(cena, n=400):
     os.makedirs(os.path.dirname(onde), exist_ok=True); json.dump(p.tolist(), open(onde, 'w')); return p
 
 def outra_escala(d, pal, h, w, e, fase=(0., 0.)):
-    """Repinta as mesmas curvas em outro tamanho, sem recalcular."""
+    """Render the same curves at another size without recomputing them."""
     return compoe(d['curvas'], d['campos'], d['pal'], h, w, e, manchas=d['manchas'], tinta=d['tinta'], linhas=d['linhas'], opaco=d['opaco'], fase=fase, folga=M)
 
 def lugar(x, y, e):
-    """Canto do desenho no palco novo, em pixel inteiro, e a fase que sobra."""
+    """Return the drawing's integer pixel origin on the new stage and the remaining fractional offset."""
     X, Y = np.floor(x * e + 1e-6), np.floor(y * e + 1e-6); return int(X), int(Y), (y * e - Y, x * e - X)
 
 def chapado(im):
-    """Parte dos pontos opacos que é cor chapada (vizinho igual). Baixo = pintura com textura, que pede outro caminho."""
+    """Fraction of opaque points in flat fills (matching neighbors). Low values indicate textured art that
+    needs separate processing."""
     a = im.astype(int); op = a[..., 3] > 250; n = 0; t = 0
     for ax in (0, 1):
         b = np.roll(a, -1, ax); k = op & np.roll(op, -1, ax); t += k.sum(); n += (k & (np.abs(a - b).max(-1) <= 1)).sum()
     return float(n / max(t, 1))
 
 def macio(im):
-    """Quanto do desenho é mancha esfumada (de 0 a 1): meio transparente, com vizinhos quase iguais mas não iguais. Linha fina salta de um ponto ao outro; sombra chapada não muda."""
+    """Fraction of soft shading (0–1). Look for translucent pixels with similar but distinct neighbors. Fine
+    lines change sharply and flat shadows stay constant."""
     a = im[..., 3].astype(int); m = (a > 20) & (a < 235); g = np.zeros(a.shape); n = np.zeros(a.shape)
     for ax in (0, 1):
         for s in (1, -1):

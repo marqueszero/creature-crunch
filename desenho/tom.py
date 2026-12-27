@@ -1,7 +1,9 @@
-"""Confere o pacote pelo próprio arquivo: abre cada desenho, reduz a 1996 e acusa mancha de tom errado, buraco e tinta a mais.
-fraco: risco ou textura de pouco contraste (6 a 45 em 255) que mudou;
-tom: área lisa do original (3×3 iguais) que ficou com outra cor; furo: ponto cheio e cercado que ficou transparente; sobra: tinta onde só havia vazio.
-Uso: tom.py PASTA(lote ou pacote) SAIDA.json [cena …]"""
+"""Check the encoded package by decoding each drawing, reducing it to 1996 size and finding color
+errors, holes and excess ink.
+fraco marks changed low-contrast strokes or texture (6–45 out of 255). tom flags color shifts in flat
+original 3×3 regions. furo marks an enclosed solid point turned transparent. sobra
+flags ink over empty space.
+  tom.py DIR(batch or package) OUTPUT.json [scene …]"""
 import sys, os, json
 import numpy as np
 from scipy import ndimage as ndi
@@ -16,7 +18,7 @@ def um(a):
     im, x, y = pacote4k.peca(c, i); h, w = im.shape[:2]
     if z is None: return (c, i, dict(vazio=int((im[..., 3] > 0).sum())))
     o, X, Y = z; fy, fx = round(y * 4.5 - Y, 3), round(x * 4.5 - X, 3); H, W = o.shape[:2]
-    if fx or fy: o = np.pad(o, ((0, 1), (0, 1), (0, 0)))[int(round(fy)):, int(round(fx)):]     # meio ponto: some no 1×
+    if fx or fy: o = np.pad(o, ((0, 1), (0, 1), (0, 0)))[int(round(fy)):, int(round(fx)):]     # half a point disappears at 1×
     H, W = int(np.ceil(h * 4.5)), int(np.ceil(w * 4.5)); o = np.pad(o, ((0, max(0, H - o.shape[0])), (0, max(0, W - o.shape[1])), (0, 0)))[:H, :W]
     n = mede.reduz(o, h, w) * 255; v = mede.premul(im) * 255; d = np.abs(n - v).max(-1)
     liso = (ndi.maximum_filter(v, (3, 3, 1)) - ndi.minimum_filter(v, (3, 3, 1))).max(-1) <= 4; op = v[..., 3] > 250
@@ -24,7 +26,7 @@ def um(a):
     for nome, m, minimo in (('tom', liso & op & (d > 12), 12), ('furo', ndi.minimum_filter(v[..., 3], 3) > 250, 3), ('sobra', ndi.maximum_filter(v[..., 3], 3) < 5, 3), ('fraco', op, 10)):
         if nome == 'furo': m = m & (n[..., 3] < 235)
         if nome == 'sobra': m = m & (n[..., 3] > 40)
-        if nome == 'fraco':                                 # longe da tinta: a faixa 5×5 inteira é de cores vizinhas
+        if nome == 'fraco':                                 # far from ink, all colors within 5×5 are similar
             f = (ndi.maximum_filter(v, (5, 5, 1)) - ndi.minimum_filter(v, (5, 5, 1))).max(-1); m = m & (f >= 6) & (f <= 45) & (d > 8); q = int(m.sum())
             if q >= 40: r[nome] = (q, *maior(m)[1:])
             continue

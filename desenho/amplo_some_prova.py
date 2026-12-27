@@ -1,6 +1,9 @@
-"""A prova de amplo_some.py: apaga de propósito, na memória, 219 detalhes marcados à mão (LISTA) e pedaços de traço sorteados, e conta quantos ela acusa, por tipo e por tamanho. Nada do pacote muda.
-Uso: PROG=amplo_some_prova.py amplo_some.sh PACOTE SAIDA [--trechos 600] [--limiar 14] [--g0 .6] [--emin 10]      grava SAIDA/prova.json. Rode de novo quando mudar o limiar ou o jeito de medir.
-Modos: tudo (vira a cor em volta), metade (só um lado), borrado, desbotado (sobra 30% da força). Detalhe que ela já acusa antes de apagar sai da conta limpa."""
+"""Test amplo_some.py by erasing 219 hand-marked features (LISTA) and random strokes in memory. Count
+detections by type and size. Leave the package untouched.
+  amplo_some_prova.py PACKAGE OUTPUT [--trechos 600] [--limiar 14] [--g0 .6] [--emin 10]
+Write OUTPUT/prova.json. Rerun after changing the threshold or metric.
+Modes are tudo (replace with surrounding color), metade (one side only), borrado (blur) and desbotado (fade
+to 30%). Exclude existing flags from the clean count."""
 import sys, os, json, random, collections, multiprocessing as mp
 import numpy as np
 from scipy import ndimage as ndi
@@ -12,7 +15,7 @@ from recorta import MIDIA
 K, P = S.K, S.P; MODOS = 'tudo', 'metade', 'borrado', 'desbotado'; TAM = 1, 2, 3, 4, 6, 9
 
 def lista():
-    """[(tipo, cena, desenho, caixa em pontos de 1996)], marcadas à mão olhando 1996 e o novo."""
+    """Hand-marked (type, scene, drawing, box in 1996 points) entries based on both versions."""
     return [(t.split(":")[0], c, int(i), tuple(map(float, t.split(":")[1].split(",")))) for c, i, q in (l.split("|") for l in LISTA.strip().splitlines()) for t in q.split()]
 
 LISTA = """
@@ -94,7 +97,8 @@ Bedroom 1 Closet|94|traco:16,19,24,22.2
 """
 
 def apaga(g, X, Y, x, y, B, modo='tudo'):
-    """Tira do desenho novo o que há na caixa B (pontos de 1996): vira vazio se em volta é vazio, senão a cor mais comum em volta, sem contar o contorno."""
+    """Erase box B (1996 points) in the new art. Use transparency if the surroundings are empty, otherwise the
+    most common nearby color excluding outlines."""
     if modo == 'metade': B = (B[0], B[1], (B[0] + B[2]) / 2, B[3]) if B[2] - B[0] > B[3] - B[1] else (B[0], B[1], B[2], (B[1] + B[3]) / 2)
     g = g.copy(); H, W = g.shape[:2]; x0, y0, x1, y1 = [int(round((v + (x, y)[k % 2]) * K - (X, Y)[k % 2])) for k, v in enumerate(B)]; x0, y0, x1, y1 = max(x0, 0), max(y0, 0), min(x1, W), min(y1, H); f = 5
     s = np.s_[max(y0 - f, 0):y1 + f, max(x0 - f, 0):x1 + f]; p = g[y0:y1, x0:x1]
@@ -106,7 +110,7 @@ def apaga(g, X, Y, x, y, B, modo='tudo'):
     k = .3 if modo == 'desbotado' else 0; p[..., :3] = np.where(p[..., 3:] > 0, cor * (1 - k) + p[..., :3] * k, p[..., :3]).round(); return g
 
 def perto(o, x, y, r, B, f=16):
-    """1996 e novo só em volta de B, com folga f: mesma conta, muito mais rápida."""
+    """Limit both images to B with padding f for faster, equivalent results."""
     h, w = o.shape[:2]; x0, y0, x1, y1 = max(int(B[0]) - f, 0), max(int(B[1]) - f, 0), min(int(B[2]) + f, w), min(int(B[3]) + f, h); O, N = S.alinha(o, x, y, r); s = np.s_[y0:y1 + 2 * P, x0:x1 + 2 * P]
     V = S.mapa(O[s], N[2 * y0:2 * (y1 + 2 * P), 2 * x0:2 * (x1 + 2 * P)]); a, b = P - y0, P - x0; return float(V[max(int(B[1]) + a - 1, 0):int(np.ceil(B[3])) + a + 1, max(int(B[0]) + b - 1, 0):int(np.ceil(B[2])) + b + 1].max(initial=0))
 
@@ -114,7 +118,7 @@ def mao(a):
     pac, (t, c, i, B) = a; o, x, y = peca(c, i); r = abre(pac, c)(i); g = np.asarray(r[0]); return dict(tipo=t, cena=c, desenho=i, tam=max(B[2] - B[0], B[3] - B[1]), antes=perto(o, x, y, r, B), **{m: perto(o, x, y, (apaga(g, *r[1:], x, y, B, m), *r[1:]), B) for m in MODOS})
 
 def trecho(a):
-    """Um pedaço de traço ou de mancha clara, de tamanho t, sorteado e apagado do novo."""
+    """Erase a random piece of a stroke or light patch of size t in the new art."""
     pac, c, i, sem = a; R = []; sor = np.random.default_rng(sem); o, x, y = peca(c, i); r = abre(pac, c)(i)
     if r is None or min(o.shape[:2]) < 10: return R
     O, _ = S.alinha(o, x, y, r); g = np.asarray(r[0]); h, w = o.shape[:2]; claro = sem % 3 == 0; D = (np.abs(O - (ndi.grey_opening if claro else ndi.grey_closing)(O, (7, 7, 1))).max(-1) > 60)[P:-P, P:-P]; yy, xx = np.nonzero(D)
@@ -124,7 +128,7 @@ def trecho(a):
         k = sor.integers(len(yy)); cy, cx = yy[k] + .5, xx[k] + .5; q = np.hypot(((np.arange(g.shape[0]) + .5 + r[2]) / K - y - cy)[:, None], (np.arange(g.shape[1]) + .5 + r[1]) / K - x - cx); m = E & (q < t / 2 + .5); L = np.s_[max(int((cy + y - t - 6) * K - r[2]), 0):int((cy + y + t + 6) * K - r[2]), max(int((cx + x - t - 6) * K - r[1]), 0):int((cx + x + t + 6) * K - r[1])]
         if not m[L].any() or E[L].all(): continue
         d, (iy, ix) = ndi.distance_transform_edt(E[L], return_indices=True); n = g.copy(); z = n[L]; z[m[L]] = z[iy, ix][m[L]]
-        if np.abs(z[m[L]].astype(int) - g[L][m[L]]).max(-1).mean() < 60: continue       # ali o novo já não tinha nada para apagar
+        if np.abs(z[m[L]].astype(int) - g[L][m[L]]).max(-1).mean() < 60: continue       # the new drawing already had nothing to erase here
         B = (cx - t / 2, cy - t / 2, cx + t / 2, cy + t / 2); R.append((t, c, i, round(cx), round(cy), perto(o, x, y, r, B), perto(o, x, y, (n, *r[1:]), B)))
     return R
 

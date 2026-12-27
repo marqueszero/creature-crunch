@@ -1,6 +1,8 @@
-// A visita como a pessoa a sente, com o navegador vazio: do endereço à capa, do botão ao primeiro quadro, de pular a abertura à sala, e cada engasgo e espera enquanto joga com os cliques da partida gravada.
-// Uso: node teste/visita.mjs [endereço] [--motor webkit|chromium] [--segundos 30] [--tela 1728x1000@2] [--arte nova|1996]
-// Só no Chrome: --cpu 6 (processador 6 vezes mais lento) --mbit 20 --ms 40 (internet) --celular (tela e toque de telefone)
+// Measure a fresh browser from navigation to title, button press to first frame and Skip Intro to room entry.
+// Track pauses and stutter while replaying recorded clicks.
+//   node teste/visita.mjs [URL] [--motor webkit|chromium] [--segundos 30] [--tela 1728x1000@2] [--arte nova|1996]
+// Chrome also supports --cpu 6 (6× slowdown), --mbit 20 --ms 40 (network) and --celular
+// (phone screen and touch).
 import { parseArgs } from 'node:util'
 import { json, PARTIDA_1996 } from './pacote.mjs'
 import { playwright } from './playwright.mjs'
@@ -21,7 +23,7 @@ try {
     await new Promise(fim => { const f = t => {
       const d = t - a; a = t; dur.push(d); if (d > 34) saltos.push([Math.round((t - t0) / 100) / 10, Math.round(d)])
       const k = jogo.estado().quadros; if (k > q + 1) perdidos += k - q - 1; q = k; cenas.add(jogo.cenas().atual); if (!pagina.quadroNaTela()) sem += d
-      if (t - t0 > 2500 * (clicou + 1)) { clicou++; const L = { x: 60 + (clicou * 137) % 520, y: 120 + (clicou * 89) % 300, botao: 'esquerdo' }; try { jogo.ponteiro(L) } catch {} } // passeia clicando
+      if (t - t0 > 2500 * (clicou + 1)) { clicou++; const L = { x: 60 + (clicou * 137) % 520, y: 120 + (clicou * 89) % 300, botao: 'esquerdo' }; try { jogo.ponteiro(L) } catch {} } // navigate by clicking
       t - t0 < s * 1000 ? requestAnimationFrame(f) : fim() }; requestAnimationFrame(f) })
     const o = dur.sort((x, y) => x - y), g = performance.now(), m = document.createElement('canvas'); m.width = 96; m.height = 72; m.getContext('2d').drawImage(document.querySelector('#palco'), 0, 0, 96, 72); m.toDataURL('image/jpeg', .7); const foto = performance.now() - g, h = performance.now(); JSON.stringify(jogo.salvar())
     return { quadrosDoJogo: q - q0, esperado: Math.round(s * 24), perdidos, telaMeio: +o[o.length >> 1].toFixed(1), p99: +o[Math.floor(o.length * .99)].toFixed(1), saltos: saltos.slice(0, 20), semQuadroMs: Math.round(sem), fotoDoSaveMs: +foto.toFixed(1), saveMs: +(performance.now() - h).toFixed(1), cenas: [...cenas] } }, +op.segundos)

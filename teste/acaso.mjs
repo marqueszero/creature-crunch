@@ -1,7 +1,7 @@
-// Joga ao acaso, com cliques rápidos e fora de ordem, a partir de cada ponto da partida de 1996, e lista o que sair errado:
-// erro, cursor que não volta, Wesley ou Brian em dobro ou ausente, e cada vez que motor/socorro.js precisou agir.
-//   for i in 0 1 2 3; do node teste/acaso.mjs $i 4 15 & done; wait     parte, partes, segundos
-// Sai com 1 se houver erro ou jogador preso; cada achado traz os cliques que o repetem.
+// From every point in the 1996 playthrough, try rapid random clicks out of order. Report errors, a missing
+// cursor, duplicate or absent Wesley or Brian and each intervention by motor/socorro.js.
+//   for i in 0 1 2 3; do node teste/acaso.mjs $i 4 15 & done; wait    # partition, count, seconds
+// Exit 1 on error or a stuck player. Include the clicks needed to reproduce each finding.
 import { parseArgs } from 'node:util'
 import { criarJogo } from '../motor/jogo.js'
 import { abrirPacote, json, PARTIDA_1996 } from './pacote.mjs'

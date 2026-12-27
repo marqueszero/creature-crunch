@@ -1,7 +1,10 @@
-"""Prova do amplo_camadas.py: planta defeito de montagem em cenas boas e conta quantos ele acusa, e confere o urso do Hall 2, que é defeito de verdade.
-Uso: [CC_JUNTOS=8] amplo_camadas_prova.py PACOTE SAIDA.json [por cena, 6]     (PACOTE = o de antes do conserto, para o urso; as plantadas comparam a mesma combinação sem e com o defeito)
-encolhe = a peça de cima perde 1,2 ponto em toda a beira e o que estava debaixo dela aparece; anda = a peça sai 2 pontos do lugar; racha = fio de 0,45 ponto transparente atravessa a peça de cima; risco = o corpo ganha uma linha solta a 1,5 ponto de uma linha da peça.
-Só conta o que se vê: o plantado tem de mudar 1 ponto quadrado de 1996 ou mais, em cor, onde duas peças se encontram."""
+"""Plant compositing defects in clean scenes to test amplo_camadas.py. Also check the
+real bear defect in Hall 2.
+  [CC_JUNTOS=8] amplo_camadas_prova.py PACKAGE OUTPUT.json [per scene, 6]
+Use a pre-fix package for the bear. Compare each injected case with the same clean combination.
+encolhe shrinks the top sprite by 1.2 points around its edge. anda shifts it 2 points. racha cuts a
+transparent 0.45-point line through it. risco adds a line on the body 1.5 points from a sprite stroke.
+Only count visible changes covering at least 1 square point of 1996 color where two pieces meet."""
 import sys, os, json, random, zlib, multiprocessing as mp
 import numpy as np
 from scipy import ndimage as ndi
@@ -10,7 +13,7 @@ from amplo_camadas import CENA, combos, mede, analisa, monta1, caixa
 TIPOS = 'encolhe', 'anda', 'racha', 'risco'
 
 def planta(z, k, tipo, R):
-    """→ (função nova, caixa do defeito no palco) ou None."""
+    """Return (replacement function, defect bounds on stage) or None."""
     n = len(k); j = R.randrange(1, n); i = k[j]; q = z.nova(i)
     if q is None: return None
     b, X, Y = q; h, w = b.shape[:2]
@@ -33,7 +36,7 @@ def uma(a):
     if f is None: return None
     p, q = analisa(z, k), analisa(z, k, f)
     if p is None or q is None: return None
-    C, D = p[9], q[9]; d = np.abs(C - D).max(-1) > 60; X0, Y0, r = q[4], q[5], q[10]; P1 = q[6]; duas = (P1[..., 3] > 60).sum(0) >= 2; duas = ndi.binary_dilation(duas, iterations=1)      # onde há duas peças
+    C, D = p[9], q[9]; d = np.abs(C - D).max(-1) > 60; X0, Y0, r = q[4], q[5], q[10]; P1 = q[6]; duas = (P1[..., 3] > 60).sum(0) >= 2; duas = ndi.binary_dilation(duas, iterations=1)      # where two pieces overlap
     y, x = np.nonzero(d); i = np.clip(((y + Y0 + .5) / 4.5 - r[1]).astype(int), 0, duas.shape[0] - 1), np.clip(((x + X0 + .5) / 4.5 - r[0]).astype(int), 0, duas.shape[1] - 1); e = duas[i]
     if e.sum() < 20: return None
     A, B = mede(z, k), mede(z, k, f); novo = [s for s in B if not any(s[6] == t[6] and abs(s[2] - t[2]) < 1.5 and abs(s[3] - t[3]) < 1.5 and s[0] < t[0] * 1.3 for t in A)]

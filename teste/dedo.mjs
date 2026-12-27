@@ -1,6 +1,6 @@
-// O toque no celular: quanto tempo do dedo encostar até o jogo receber o clique, o toque dado no meio de uma
-// animação, e quantos toques com o dedo torto (até 10 px) acertam o alvo dos cliques da partida.
-//   node teste/dedo.mjs [pasta com web/ e motor/]     sem pasta, os arquivos daqui
+// Measure phone touch latency from contact to game click, test taps during animation and count hits with up
+// to 10 px of error around playthrough targets.
+//   node teste/dedo.mjs [directory containing web/ and motor/]    Defaults to this checkout.
 import { createReadStream, existsSync, statSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { join, resolve } from 'node:path'
@@ -30,7 +30,7 @@ try {
     const p = jogo.ponteiro; jogo.ponteiro = c => { const r = p(c); chegou.push([Math.round(performance.now() - encostou), r.rotina, c.botao]); return r } })()`)
   await dedo(cliques[0].x, cliques[0].y, 120); await dormir(150)
   console.log('do encostar ao clique, dedo de 120 ms:', await n.js('JSON.stringify(chegou)')); await n.js('chegou.length = 0')
-  // no meio de uma animação, 300 ms antes de o cursor voltar
+  // mid-animation, 300 ms before the cursor returns
   await n.js(`(async()=>{ await som.parar(); for (let q = 0; !jogo.livre() && q < 9000; q++) { window.antes = jogo.salvar(); (window.fila ??= []).push(antes); if (fila.length > 7) fila.shift(); jogo.avancar() } jogo.restaurar(fila[0]); som.acertar(jogo.tempoMs()); await som.seguir() })()`)
   await dedo(cliques[1].x, cliques[1].y, 60); await dormir(900)
   console.log('toque 300 ms antes do fim da animação:', await n.js('JSON.stringify(chegou)'))

@@ -1,4 +1,4 @@
-// Do disco para a memória: a Mídia de cada cena (contrato em docs/pt/DESENHO.md), com o que falta para gravar os arquivos.
+// Read scene media into memory (see docs/DESIGN.md), including the extra data needed to write the files.
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { createHash } from 'node:crypto'
@@ -10,7 +10,7 @@ const chave = s => s.normalize('NFC').toUpperCase()
 
 export const nomesDasCenas = disco => lerNomesDasCenas(readFileSync(join(disco, 'CRUNCH.ADVENTURE.AUTHOR')))
 
-/** Clipes de um AUDIO.AUTHOR. `pcm` acompanha à parte, para o json não o ver. */
+/** Clips from one AUDIO.AUTHOR file. Keep `pcm` separate so it stays out of the JSON. */
 export function sonsDe(dados, nome, sons, pcms, usados) {
   let base = slug(nome)
   while (usados.has(base)) base += 'x'
@@ -22,7 +22,10 @@ export function sonsDe(dados, nome, sons, pcms, usados) {
   })
 }
 
-/** Lê uma cena inteira. Devolve { midia, mascara, pecas, folhas, pcms, fundo, avisos, conta }. */
+/**
+ * Read a whole scene. Return { midia, mascara, pecas, folhas, pcms, fundo, avisos, conta } (media, mask,
+ * sprites, sheets, audio, background, warnings and counts).
+ */
 export function lerCena(disco, nome) {
   const dir = join(disco, `SCENARIO[${nome.toUpperCase()}]`)
   const arquivos = readdirSync(dir).filter(a => !a.startsWith('.')).sort()
@@ -34,8 +37,8 @@ export function lerCena(disco, nome) {
 
   const avisos = [], videos = {}, sons = {}, pcms = [], usados = new Set()
   const conta = { videos: 0, videosVazios: 0, secoes: 0, desenhosNoDisco: 0, clipes: 0, sons: 0, faixasEstendidas: 0 }
-  const pecas = [], porPonto = new Map()          // pontos iguais: uma vez só
-  const desenhos = [], porLugar = new Map()       // mesmos pontos noutro lugar: outro desenho, mesma peça
+  const pecas = [], porPonto = new Map()          // store identical pixels once
+  const desenhos = [], porLugar = new Map()       // same pixels at another position mean a different drawing that shares the sprite
 
   for (const a of arquivos) {
     if (a === arquivoFundo || /\.256\.|\.SCENARIO\./.test(a)) continue
@@ -70,8 +73,8 @@ export function lerCena(disco, nome) {
           if (!porLugar.has(lugar)) { porLugar.set(lugar, desenhos.length); desenhos.push({ peca: peca[i.desenho], x: i.x, y: i.y }) }
           poe(porLugar.get(lugar), i.duracao)
         }
-        // Faixa que acaba antes da seção segura o último desenho: é o que o retângulo por quadro
-        // gravado no disco mostra (13.301 quadros a favor, nenhum contra).
+        // A track that ends before its section holds its last drawing. The per-frame rectangles on disc
+        // confirm this in 13,301 frames with no exceptions.
         if (f.soma < quadros) { linha.at(-1)[1] += quadros - f.soma; conta.faixasEstendidas++ }
         return linha
       })

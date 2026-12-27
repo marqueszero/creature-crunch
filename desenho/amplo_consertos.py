@@ -1,5 +1,7 @@
-"""Consertos à mão que vieram do olho e da medida do que sumiu (23/12/2026): os rostos pequenos do Wesley na Bedroom 2 e detalhes soltos de outras cenas. Quem chama é o fim do `retoca` do amplo_mao.py, com conserta(cena, desenho, antes da mão, depois da mão, 1996).
-Tudo em pontos de 1996, com 0,0 no canto do desenho. Para riscar e ver em segundos: amplo_bancada.py."""
+"""Manual repairs based on visual inspection and measured detail loss (23 Dec 2026). Includes Wesley's small
+faces in Bedroom 2 and details in other scenes. At the end of retoca (retouch), amplo_mao.py calls
+conserta(scene, drawing, before edits, after edits, original).
+Use 1996 points from the drawing's corner (0, 0). Preview changes in seconds with amplo_bancada.py."""
 import numpy as np
 from PIL import Image, ImageDraw
 E = M = 4; PELE = (255, 184, 0); OLHO = (241, 243, 191)
@@ -14,9 +16,14 @@ def risca(t, P, g):
     r(t, P, g)
 
 def rosto(testa, beira, boca, queixo, dentes=(), nariz=None, olhos=(), rugas=(), lado=1, folga=.6, g=(.84, .62, .72, .62), extra=(), pele=PELE, some=(), boca_reta=False):
-    """Refaz o que fica embaixo da linha da testa; dali para cima nada muda.
-    testa = meio da linha preta da testa, por cima dos olhos; folga = metade da grossura dela. beira = contorno do rosto, da testa até a boca. boca = da ponta do lábio ao começo dos dentes. queixo = por onde passa, no lado de dentro, a área a limpar (da ponta do lábio, por baixo da boca, até a outra ponta da testa).
-    dentes = o ziguezague. nariz = elipse (x, y, rx, ry, giro) ou curva. olhos = [(x, y, rx, ry, giro, pupila x, y, rx, ry)]. lado = 1: olha para a esquerda; −1: para a direita; 0: de frente, sem beira. g = grossura da beira, do nariz, da boca e dos olhos. extra = [(curva, grossura)]. some = formas que ficam transparentes."""
+    """Redraw only below the forehead line.
+    testa follows the center of the black line above the eyes. folga is half its width. beira outlines the
+    face from forehead to mouth. boca runs from lip tip to teeth. queixo bounds the area to clear on the
+    inside, from lip tip under the mouth to the far end of the forehead.
+    dentes is the zigzag of teeth. nariz is a nose ellipse (x, y, rx, ry, rotation) or curve. olhos lists
+    eyes (x, y, rx, ry, rotation, pupil x, y, rx, ry). lado gives direction (1 left, −1 right, 0 front
+    without a side outline). g sets the width for outline, nose, mouth and eyes. extra lists (curve, width)
+    pairs. some marks shapes to clear."""
     def f(u, o):
         from amplo_mao import Tela
         t = Tela(u, (0, 0)); H, W = u.shape[:2]; T = np.array(testa, float); T = T[T[:, 0].argsort()]; S = solta(T); S = S[S[:, 0].argsort()]; X = (np.arange(W) + .5) / E - M; Y = ((np.arange(H) + .5) / E - M)[:, None]
@@ -40,7 +47,8 @@ def rosto(testa, beira, boca, queixo, dentes=(), nariz=None, olhos=(), rugas=(),
     return f
 
 def remenda(*L, pele=(), fora=(), cor=(), g=.72):
-    """Conserto curto: limpa com a cor da pele, ou deixa transparente, e refaz as linhas. L = curvas, ou (curva, grossura); linha quebrada em ponta: ('reta', pontos). cor = [(forma, cor)]."""
+    """Clear to skin color or transparency and redraw the lines. L holds curves or (curve, width) pairs. Use
+    ('reta', points) for sharp polylines. cor lists (shape, color) fills."""
     def f(u, o):
         from amplo_mao import Tela
         t = Tela(u, (0, 0))
@@ -54,7 +62,7 @@ def remenda(*L, pele=(), fora=(), cor=(), g=.72):
     return f
 
 def nariz(pe, el, *perfil, t=.62, **k):
-    """Nariz pequeno de novo: limpa pe, risca o oval el e, se vier, o perfil que passa por ele. t = grossura do oval."""
+    """Rebuild a small nose. Clear pe, draw oval el with width t and optionally draw the profile crossing it."""
     return remenda(*[(P, .8) for P in perfil], (elipse(*el), t), pele=[pe], **k)
 
 B2 = {
@@ -124,7 +132,7 @@ B2 = {
  501: remenda(cor=[([(4, 8), (5.2, 6.6), (7, 5.2), (9.6, 4), (10, 4.4), (8.6, 6), (6.4, 7.4), (4.3, 8.3)], (146, 122, 70))]),
  1080: remenda((elipse(46.2, 64.7, 1.55, .9, -5), .62), ([(51.7, 62.8), (50.3, 64.1), (48.9, 64.8), (48.4, 65.8), (48.6, 67)], .75), pele=[[(44.2, 62.9), (46.8, 61.7), (48.9, 62.7), (51.4, 62.9), (50.2, 64), (48.7, 64.8), (48.3, 66), (48.4, 66.8), (44.4, 66.4)]]),
 }
-DEPOIS = {      # por cima do rosto, ou desenho miúdo só com isto
+DEPOIS = {      # overlay on the face or a small standalone sprite
  108: remenda(fora=[[(41.65, 78.65), (43.35, 78.65), (43.15, 79.4), (42.4, 80.8), (41.8, 81.9), (41.6, 81.9), (41.55, 80)]]),
  359: remenda(([(31.4, 55.4), (33, 55.8), (34.6, 56.2)], .72), pele=[[(30.6, 54.4), (32.5, 54.4), (32.5, 56.2), (30.6, 56.2)]]),
  397: remenda(cor=[(elipse(32.95, 56.6, .75, .85), (0, 0, 0))]),
@@ -133,8 +141,8 @@ DEPOIS = {      # por cima do rosto, ou desenho miúdo só com isto
 }
 def junta(f, g): return (lambda u, o: g(f(u, o), o)) if f else g
 B2 = {**B2, **{i: junta(B2.get(i), g) for i, g in DEPOIS.items()}}
-SUJO = (264, 265, 266, 267, 268, 269, 270, 272)      # Bedroom 2, de costas: pontinhos de sujeira em volta e na pele
-def luz(x, y): return [(elipse(x, y, .95, 1.5, 4), (0, 0, 0)), (elipse(x, y - .1, .58, .95, 4), (207, 119, 145))]      # a luz rosada do lado da secretária eletrônica
+SUJO = (264, 265, 266, 267, 268, 269, 270, 272)      # Bedroom 2 rear view with specks on and around the skin
+def luz(x, y): return [(elipse(x, y, .95, 1.5, 4), (0, 0, 0)), (elipse(x, y - .1, .58, .95, 4), (207, 119, 145))]      # pink light beside the answering machine
 def boquinha(x, y, rx, ry, cor): return remenda((elipse(x, y, rx, ry), .42), cor=[(elipse(x, y, rx, ry), cor)])
 SOLTOS = {('Bedroom', 0): remenda(cor=luz(38.75, 9.55)),
           ('Bedroom', 196): remenda(cor=[([(64.1, 175.7), (66.4, 174.2), (69.5, 173), (69.7, 176.6), (67.6, 176.7), (64.2, 177.2)], (151, 151, 151)), (elipse(64.9, 176.2, .6, .6), (0, 0, 0)), *luz(67.65, 175.2)]),
@@ -142,12 +150,13 @@ SOLTOS = {('Bedroom', 0): remenda(cor=luz(38.75, 9.55)),
           ('Hall 3', 476): boquinha(10.75, 5, 1.05, 1.25, (148, 34, 89)), ('Hall 3', 523): boquinha(11.5, 6.35, 1.15, 1.4, (100, 22, 60)),
           ('Lab Closet', 145): remenda(([(151, 55), (150.5, 57), (150.7, 59), (151.3, 61.2), (151.9, 63.2)], 1), ([(154.2, 55.2), (152.8, 56.5), (152.45, 58.2), (152.9, 60.1), (154, 62.2)], 1), cor=[([(151.4, 55), (152.9, 55.4), (152.4, 57), (152.4, 59), (153.2, 62), (152, 62.6), (151, 60), (150.7, 57.4)], (255, 240, 5))])}
 def cheia(u, o):
-    """Bathroom: a sobrancelha grossa, marrom rajada em 1996, saiu preta com faíscas douradas; o miolo dela (a maior mancha escura do desenho) fica preto cheio. A beira não muda."""
+    """Bathroom. The thick brown streaked eyebrow became black with gold flecks. Fill its center (the largest
+    dark patch) with black and preserve the edge."""
     from scipy import ndimage as ndi
     c = o[..., :3].astype(int); k = (o[..., 3] > 120) & ((c.max(-1) < 135) & (c[..., 2] <= c[..., 1] + 8) | (c.max(-1) < 185) & (c[..., 0] - c[..., 1] > 10) & (c[..., 2] < 75) | (c.max(-1) < 75)); k = ndi.binary_opening(k, np.ones((4, 4))); L, n = ndi.label(k); k = ndi.binary_erosion(L == 1 + np.argmax(ndi.sum_labels(k, L, range(1, n + 1)))) if n else k; k = ndi.gaussian_filter(ndi.binary_dilation(np.repeat(np.repeat(k, E, 0), E, 1), np.ones((3, 3))).astype(np.float32), .7)[..., None]
     return (u * (1 - k) + np.array([0, 0, 0, 1], np.float32) * k).astype(np.float32)
 def rosado(x0, y0, x1, y1):
-    """Branco de olho que saiu rosado: volta ao amarelo-claro do Wesley, com a mesma luz."""
+    """Restore pinkish eye whites to Wesley's pale yellow at the same brightness."""
     def f(u, o):
         u = u.copy(); b = np.s_[round((y0 + M) * E):round((y1 + M) * E), round((x0 + M) * E):round((x1 + M) * E)]; z = u[b]; m = (z[..., 0] - z[..., 1] > .02) & (z[..., 2] > .45 * z[..., 0]) & (z[..., 0] > .3); z[m, :3] = (z[m, 0] / .97).clip(0, 1)[:, None] * np.array(OLHO) / 255; return u.astype(np.float32)
     return f
@@ -196,12 +205,13 @@ BC = {207: remenda(cor=[([(124.9, 37.2), (128.3, 35.7), (127.1, 37.3), (125.6, 3
                    cor=[([(4.9, 7.1), (7, 7.4), (10, 7.7), (13, 8.2), (15.5, 9.4), (17.6, 11.2), (19.2, 13.7), (17, 13), (13.5, 11.8), (10, 10.6), (7, 9.5), (5, 8.7)], DENTE)]),
       585: remenda(([(31.35, 27.9), (31.5, 30), (30.9, 32), (29.7, 33.7), (28, 35.1), (25.5, 36.3), (22.5, 36.9)], .9), pele=[[(29, 27), (31.2, 27), (31.4, 30), (30.6, 32.2), (29.4, 33.8), (27.7, 35), (25, 36.1), (23, 36.4), (24, 34), (28, 31)]]),
       589: remenda(*[(L, .42) for L in ([(9, 10.3), (8.4, 11.2)], [(12.2, 12.2), (11.5, 13.2)], [(15.4, 14), (14.6, 15.3)], [(18.3, 16), (17.5, 17.5)], [(21.4, 18.2), (20.6, 20.1)])])}
-ID = {15: remenda(cor=[(elipse(112.6, 289, 5, 4.2, -40), (18, 18, 18)), (elipse(85.2, 309.1, 3.3, 3, -40), (18, 18, 18))]), 91: remenda(cor=[(elipse(76.9, 82.3, 1.05, .8), (172, 172, 100)), (elipse(78.4, 86.5, .8, .75, -30), (172, 172, 100))])}      # Intro Drod Closeup: pupila sem rabisco; marcas verdes da língua
+ID = {15: remenda(cor=[(elipse(112.6, 289, 5, 4.2, -40), (18, 18, 18)), (elipse(85.2, 309.1, 3.3, 3, -40), (18, 18, 18))]), 91: remenda(cor=[(elipse(76.9, 82.3, 1.05, .8), (172, 172, 100)), (elipse(78.4, 86.5, .8, .75, -30), (172, 172, 100))])}      # Intro Drod Closeup. Clean pupil and green tongue markings.
 def _cresce(k, r=.7):
     from scipy import ndimage as ndi
     return ndi.gaussian_filter(np.repeat(np.repeat(k, E, 0), E, 1).astype(np.float32), r)
 def chapado(cor, folga=3, minimo=30):
-    """O miolo de cor única em 1996 (nariz quase preto, tampa do vidro) que saiu rajado ou de outro tom volta à cor certa; o contorno não muda."""
+    """Restore flat original fills (almost black nose, jar lid) where the upscale left streaks or changed the
+    hue. Keep the outline."""
     def f(u, o):
         from scipy import ndimage as ndi
         c = np.array(cor); k = (o[..., 3] > 250) & (abs(o[..., :3].astype(int) - c).max(-1) <= folga)
@@ -213,7 +223,8 @@ def chapado(cor, folga=3, minimo=30):
         return u.astype(np.float32)
     return f
 def vidro(u, o):
-    """Foyer, o disco voador: dentro do vidro meio transparente, a sombra preta a meia força volta a ser vidro; e a pinta verde do focinho, que virou aro, fica cheia."""
+    """Foyer flying saucer. Replace the faint black shadow inside translucent glass with glass and fill the
+    green snout spot that became a ring."""
     from scipy import ndimage as ndi
     a = o[..., 3].astype(int); k = (a > 125) & (a < 132) & (o[..., 2] > 200) & (o[..., 0] < 20)
     if k.sum() < 200: return u
@@ -224,7 +235,7 @@ def vidro(u, o):
         if q.sum() < 200 and v[b][q].mean() > .4: u[b][q, :3] = np.array([124, 214, 0]) / 255
     return u.astype(np.float32)
 def branco(x0, y0, x1, y1):
-    """Branco de olho que saiu creme ou rosado: volta ao amarelo-claro de 1996, com a mesma luz."""
+    """Restore cream or pink eye whites to the original pale yellow at the same brightness."""
     def f(u, o):
         u = u.copy(); b = np.s_[round((y0 + M) * E):round((y1 + M) * E), round((x0 + M) * E):round((x1 + M) * E)]; z = u[b]; m = (z[..., 0] - z[..., 1] > -.012) & (z[..., 2] > .55 * z[..., 0]) & (z[..., 0] > .3); z[m, :3] = (z[m, 0] / .945).clip(0, 1)[:, None] * np.array((249, 255, 197)) / 255; return u.astype(np.float32)
     return f
@@ -236,7 +247,9 @@ FO = {582: junta(branco(7, 50, 26, 56), nariz([(10.6, 55), (17.7, 55), (17.7, 58
       594: remenda([(6.8, 71.3), (8.4, 73.4), (9.3, 75.8), (9.7, 78.2), (10, 80.6), (10.8, 82.8), (12.1, 84.4)], pele=[[(8, 72), (10, 72), (13, 78), (13, 84), (12, 84.2), (10.8, 82.8), (10, 80.6), (9.7, 78.2), (9.3, 75.8)]], fora=[[(5, 72.6), (7.9, 72.9), (9.3, 75.8), (9.7, 78.2), (10, 80.6), (10.8, 82.8), (7, 82.8)]], g=.84),
       595: remenda([(2.6, 52.8), (5.3, 54), (6.2, 55.8), (6.3, 57.6), (5.9, 59.2), (5.9, 60.8), (6.8, 62.4)], pele=[[(5, 52.6), (9, 53), (9, 62), (7.2, 62.2), (5.9, 60.8), (5.9, 59.2), (6.3, 57.6), (6.2, 55.8), (5.3, 54)]], fora=[[(2.6, 53.6), (5.3, 54), (6.2, 55.8), (6.3, 57.6), (5.9, 59.2), (5.9, 60.8), (3.4, 61)]], g=.84)}
 def dupla(testa, A, B, N, boca, g=(.75, .62), pup=.36):
-    """Wesley olhando para a esquerda: refaz os dois olhos sob a linha da testa, o nariz e o perfil até a boca; o resto fica. A e B = (x da esquerda, x da direita, y de baixo) do olho do fundo e do da frente; N = oval do nariz; boca = onde o perfil encosta nela."""
+    """Wesley facing left. Redraw both eyes below the forehead, the nose and the profile down to the mouth. A
+    and B give (left x, right x, bottom y) for the far and near eyes. N is the nose oval. boca marks where
+    the profile meets the mouth."""
     def f(u, o):
         from amplo_mao import Tela
         t = Tela(u, (0, 0)); H, W = u.shape[:2]; T = solta(np.array(testa, float)); T = T[T[:, 0].argsort()]; X = (np.arange(W) + .5) / E - M; Y = ((np.arange(H) + .5) / E - M)[:, None]; y = lambda x: float(np.interp(x, T[:, 0], T[:, 1]))
@@ -282,29 +295,31 @@ DR.update({91: nariz([(28.1, 51.6), (32.9, 51.6), (32.9, 54.6), (28.1, 54.6)], (
       747: remenda([(87, 73.6), (88.5, 74.1), (90.2, 73.7)], cor=[(elipse(89.2, 71.9, 1.5, 1.6), OLHO), (elipse(89.2, 72.7, .75, 1.05), PRETO)]), 754: remenda(cor=[(elipse(95.4, 72.2, 1.4, .7), PRETO)]), 763: remenda([(89.5, 81.9), (91.5, 82.3), (93.3, 81.4)], cor=[(elipse(93.6, 79.7, .6, 1), OLHO)]),
       880: nariz([(73.9, 119.7), (77.3, 119.7), (78, 122.6), (74.5, 122.6)], (75.9, 121.3, 1.9, 1.05, 5)), 883: nariz([(73.9, 119.3), (76.5, 119), (78.2, 120), (78, 122), (74.8, 122.3)], (76, 120.8, 1.8, 1, 0))})
 def rodape(u, o, claro=110):
-    """Vasos da Dining Room: o risco que o ampliador inventou rente à base cortada some; só onde 1996 é liso, nas 6 linhas de baixo."""
+    """Remove the spurious stroke along the cropped bases of the Dining Room vases. Limit changes to flat
+    original areas in the bottom 6 rows."""
     from scipy import ndimage as ndi
     q = o[..., :3].astype(int); a = o[..., 3] > 200; V = np.where(a[..., None], q, 999); W = np.where(a[..., None], q, -999); J = np.zeros((3, 5), bool); J[:2] = True
     lisa = a & (np.stack([ndi.maximum_filter(W[..., k], footprint=J) - ndi.minimum_filter(V[..., k], footprint=J) for k in range(3)]).max(0) < 24) & (q.max(-1) > claro)
     pe = a & ~ndi.shift(a, (-6, 0), order=0); lisa &= pe; up = lambda m: np.repeat(np.repeat(m, E, 0), E, 1)
     dentro = ndi.binary_erosion(ndi.binary_fill_holes(ndi.binary_closing(u[..., 3] > .5, np.ones((9, 9)))), iterations=1); cor = np.concatenate([up(q / 255.), np.ones(u.shape[:2] + (1,))], -1)
     m = (up(lisa) & dentro & (abs(u - cor).max(-1) > .06)).astype(np.float32); m = np.maximum(m, (ndi.binary_dilation(m > 0, np.ones((3, 3))) & up(lisa) & dentro))[..., None]
-    m = np.maximum(m, (up(a & pe & (q.max(-1) > claro)) & ndi.binary_erosion(dentro) & (u[..., 3] < .9))[..., None])      # o buraco que encosta na borda suave do traço
+    m = np.maximum(m, (up(a & pe & (q.max(-1) > claro)) & ndi.binary_erosion(dentro) & (u[..., 3] < .9))[..., None])      # hole touching the soft stroke edge
     return (u * (1 - m) + cor * m).astype(np.float32)
 DR.update({i: rodape for i in range(586, 596)})
 H2 = {275: remenda(([(62.3, 65), (64.5, 67.5), (67.4, 69.7), (69.7, 72)], .5), ([(59.8, 65.2), (62.2, 68), (64.5, 70), (67.5, 71.8)], .5), ('reta', [(54, 75.6), (56.4, 75.2), (57, 78), (59, 76), (60.2, 78.3), (62, 78.4), (66.2, 80)]), (elipse(62.4, 76.2, 1.8, 1, 25), .62), pele=[[(53, 74.2), (58.5, 73.6), (62, 73.8), (64.8, 76), (64.8, 78.8), (65.4, 79.4), (65.4, 80.5), (62, 80.5), (55.5, 79.4)], [(57.6, 63.5), (65, 64), (69.6, 69), (70.4, 72), (68.7, 72.8), (62.6, 69.2), (59, 66.5)]], g=.66)}
 def beirada(u, o):
-    """O mesmo que rodape, na beira cortada da direita (engrenagens da Furnace)."""
+    """Apply rodape (bottom edge cleanup) to the cropped right edge of the Furnace gears."""
     from scipy import ndimage as ndi
     q = o[..., :3].astype(int); a = o[..., 3] > 200; V = np.where(a[..., None], q, 999); W = np.where(a[..., None], q, -999); J = np.zeros((3, 5), bool); J = np.zeros((5, 3), bool); J[:, :2] = True
     lisa = a & (np.stack([ndi.maximum_filter(W[..., k], footprint=J) - ndi.minimum_filter(V[..., k], footprint=J) for k in range(3)]).max(0) < 24) & (q.max(-1) > 110)
     pe = a & ~ndi.shift(a, (0, -6), order=0); lisa &= pe; up = lambda m: np.repeat(np.repeat(m, E, 0), E, 1)
     dentro = ndi.binary_erosion(ndi.binary_fill_holes(ndi.binary_closing(u[..., 3] > .5, np.ones((9, 9)))), iterations=1); cor = np.concatenate([up(q / 255.), np.ones(u.shape[:2] + (1,))], -1)
     m = (up(lisa) & dentro & (abs(u - cor).max(-1) > .06)).astype(np.float32); m = np.maximum(m, (ndi.binary_dilation(m > 0, np.ones((3, 3))) & up(lisa) & dentro))[..., None]
-    m = np.maximum(m, (up(a & pe & (q.max(-1) > 110)) & ndi.binary_erosion(dentro) & (u[..., 3] < .9))[..., None])      # o buraco que encosta na borda suave do traço
+    m = np.maximum(m, (up(a & pe & (q.max(-1) > 110)) & ndi.binary_erosion(dentro) & (u[..., 3] < .9))[..., None])      # hole touching the soft stroke edge
     return (u * (1 - m) + cor * m).astype(np.float32)
 def tinge(de, para):
-    """Tom escuro que o ampliador trocou (cabo do martelo da Kitchen, preto azulado que saiu amarronzado): soma a diferença na medida da claridade, e os riscos pretos ficam pretos."""
+    """Correct dark color shifts such as the Kitchen hammer handle turning brownish instead of blue-black.
+    Scale the correction by brightness to keep black lines black."""
     def f(u, o):
         from scipy import ndimage as ndi
         k = (o[..., 3] > 250) & (abs(o[..., :3].astype(int) - np.array(para)).max(-1) <= 3)
@@ -313,7 +328,8 @@ def tinge(de, para):
         u = u.copy(); q = (z.mean(-1) / A.mean()).clip(0, 1.2)[..., None]; u[..., :3] += m[..., None] * q * (B - A); return u.clip(0, 1).astype(np.float32)
     return f
 def fagulha(u, o):
-    """Preto cheio de 1996 (pupilas do alvo, Game Room Closeup) que saiu com faíscas claras: ali, no miolo das manchas grandes, nada fica mais claro que o ponto mais claro da vizinhança em 1996."""
+    """Remove bright flecks from originally black fills (target pupils in Game Room Closeup). Cap large patch
+    interiors at the brightest local 1996 value."""
     from scipy import ndimage as ndi
     a = o[..., 3] > 250; v = ndi.maximum_filter(np.where(a, o[..., :3].max(-1), 255), footprint=np.ones((3, 3))); k = np.repeat(np.repeat(ndi.binary_opening(v < 60, np.ones((4, 4))), E, 0), E, 1) & (u[..., 3] > .98)
     if not k.any(): return u
@@ -325,7 +341,8 @@ FU = {i: junta(beirada, rodape) for i in range(422, 434)}
 FU.update({438: remenda(([(11.2, 12.6), (11.5, 14.4), (11.8, 16.4)], .8)), 562: remenda(([(21.7, 23.1), (21.8, 24.6), (22.2, 27.2)], .95)),
       293: nariz([(32.9, 44.3), (36.6, 44.3), (36.6, 47.6), (34, 47.8), (33.2, 46.4)], (34.8, 45.9, 1.7, 1, 10)), 295: remenda(cor=[(elipse(29.3, 65.7, 2.3, .55, 8), PRETO)])})
 def olhar(*L, g=.75, mais=None):
-    """Olho pequeno de novo, sob a linha da testa que já existe: cada um é (contorno do branco, pupila (x, y, rx, ry) ou None, linha de baixo ou None)."""
+    """Redraw small eyes under the existing forehead. Each entry gives the outline of the white, a pupil (x, y,
+    rx, ry) or None and a lower line or None."""
     def f(u, o):
         from amplo_mao import Tela
         t = Tela(u, (0, 0))
@@ -336,16 +353,17 @@ def olhar(*L, g=.75, mais=None):
         return t.u.astype(np.float32)
     return junta(f, mais) if mais else f
 def focinho(dy):
-    """Foyer, focinho roxo do cachorro branco: contorno e narinas do 442, que é a mesma cabeça."""
+    """Foyer. Reuse the outline and nostrils from the same head in 442 for the white dog's purple snout."""
     q = lambda L: [(x, y + dy) for x, y in L]
     return remenda((q([(1.95, 44), (3.2, 43.55), (8, 43.5), (13, 44), (17.2, 45.1)]), .95), (q([(1.95, 44), (2.1, 46.6), (3.2, 50.4), (5.5, 54.4)]), .95), (q([(17, 45.2), (12, 49.5), (6, 54.6)]), .85), fora=[q([(.6, 43.6), (1, 41.6), (14, 41.9), (18, 44.2), (17.2, 44.9), (13, 43.7), (8, 43.2), (3.2, 43.2)])],
                    cor=[(q([(2, 44), (3.2, 43.6), (8, 43.5), (13, 44), (17, 45.1), (12, 49.5), (6, 54.4), (3.2, 50.4), (2.1, 46.6)]), (234, 0, 255)), (elipse(5.4, 46.6 + dy, 1.35, 1), PRETO), (elipse(8.1, 48.9 + dy, 1.2, 1.2), PRETO)])
 def menta(u, o):
-    """Foyer, dentes do cachorro: o verde-menta de 1996 que saiu amarelo-limão."""
+    """Restore the Foyer dog's teeth from lime yellow to their original mint green."""
     k = (o[..., 3] > 250) & (abs(o[..., :3].astype(int) - np.array((221, 246, 210))).max(-1) <= 4); u = u.copy(); z = u[..., :3]; m = (u[..., 3] > .9) & (z[..., 1] > z[..., 0] + .02) & (z[..., 1] > z[..., 2] + .02) & (z[..., 0] > .55 * z[..., 1]) & (z[..., 2] > .5 * z[..., 1]); v = z[..., 1][m]
     if k.sum() < 5 or not len(v): return u
     z[m] = (v / np.percentile(v, 70)).clip(0, 1)[:, None] * np.array((221, 246, 210)) / 255; return u.astype(np.float32)
-# O bicho do disco: M = onde a mola da antena estava partida; R = a ruga da testa, um traço com uma pontinha para cima (área a limpar, traço, pontinha)
+# Saucer creature. M marks the break in the antenna spring. R describes the forehead wrinkle with an upturned
+# tip (area to clear, stroke, tip).
 M_ = {62: [[(60.1, 16.4), (60.4, 17.5), (61.2, 18.3)]], 65: [[(95.1, 15.5), (95, 16.3), (95.2, 17.2)], [(93, 20.8), (93.2, 22.5)]], 66: [[(96.4, 15.2), (96.4, 17.2)], [(94.1, 20), (94, 22.7)], [(90.3, 23.5), (90.6, 25.2), (91.7, 26.7)]], 68: [[(89.3, 14.3), (89.8, 15.9)]], 73: [[(98.7, 22.2), (98.5, 23.7)]],
       74: [[(106.8, 25), (106.1, 26.7)], [(103.4, 28.2), (103.9, 30.2)]], 75: [[(106.1, 29.7), (105.4, 30.6)]], 76: [[(106.9, 24.9), (106.4, 26.7)]], 77: [[(95.1, 21.1), (94.8, 22.8)], [(91.7, 24.8), (92.4, 26.4)]], 81: [[(32.1, 19.9), (32.6, 18.2)]], 83: [[(61.8, 17.4), (62.3, 18.5)]],
       86: [[(65.8, 16.4), (66.2, 17.6), (66.5, 19)]], 87: [[(63.3, 17.1), (63.8, 18.8)]], 90: [[(67.4, 16.4), (67.8, 17.6), (68, 19)], [(65.6, 23.8), (66.6, 23.4)]]}
@@ -381,7 +399,8 @@ DR.update({
     690: nariz([(21.4, 61.9), (23.5, 61.5), (26, 62), (26, 64.2), (24.4, 65), (22.4, 64.9)], (23.6, 63.2, 2, 1.1, 3), [(19.7, 60.2), (20.3, 61.6), (21.3, 62.6), (21.5, 63.8), (22, 65), (22.1, 66.3)], fora=[[(19.6, 62.4), (21, 62.5), (21.5, 63.8), (22, 65), (22, 65.9), (20, 65.9)]]),
     650: nariz([(10.9, 63), (13.5, 62.5), (17.3, 63), (17.3, 66), (12.6, 66.2), (11, 65.2)], (13.7, 64.4, 2.4, 1.15, 0), [(8.7, 62), (8.9, 63.8), (9.8, 65.2), (11.7, 65.5)])})
 def solto(u, o):
-    """Pontinho preto solto, quase invisível em 1996, fora do desenho ou no meio de uma cor lisa: as mesmas regras do amplo_mao.py, só nestes desenhos."""
+    """Remove isolated black specks barely visible in 1996 outside the drawing or on a flat fill. Apply the
+    amplo_mao.py rules only to these drawings."""
     from amplo_mao import cisco, grao
     return grao(cisco(u, o), o)
 AZUL = (97, 167, 244); ROSA = (255, 133, 206); ROXO = (120, 50, 113); CREME = (253, 253, 182); BRACO = (179, 179, 127)
@@ -394,7 +413,7 @@ MI = {430: remenda(('reta', [(14, 58.8), (16.9, 53.9), (19.7, 59), (22.3, 53.6),
 for i, f in MI.items(): FO[i] = junta(FO.get(i), f)
 for i in (101, 138, 176, 182, 187, 198, 268, 420, 579, 590, 592, 639, 651, 677, 685, 724, 727, 728, 732, 788, 869): FO[i] = junta(FO.get(i), solto)
 def fora_so(u, o):
-    """849 e 854: só o pontinho de fora; por dentro os rebites e a beirada cinza são de 1996."""
+    """For 849 and 854, remove only the outer speck. The rivets and gray rim are original."""
     from amplo_mao import cisco
     return cisco(u, o)
 FO[849] = FO[854] = fora_so
@@ -425,39 +444,42 @@ LA = {1159: nariz([(12.2, 58.6), (16.6, 58.6), (16.6, 61.6), (12.2, 61.6)], (13.
       1219: nariz([(45.4, 57.5), (48.8, 57.5), (48.8, 60.4), (45.4, 60.4)], (47.7, 59, 1.8, 1.1, 0)), 1221: nariz([(50.3, 58.4), (54.4, 58.8), (54.4, 61.3), (50.3, 61.2)], (52.4, 59.8, 1.7, 1.1, 8)),
       840: remenda(cor=[(elipse(40.5, 10, .85, 1.15, 0), (252, 250, 170))]), 958: remenda(fora=[[(11.8, 16), (13.4, 16), (13.1, 17.6), (12, 17.6)], [(16.7, 16.1), (18.2, 15.8), (18, 17.6), (17, 17.6)]])}
 def haste(u, o):
-    """Green House: a haste verde da planta, cortada embaixo, ganhou risquinhos e furos rente à beira; só age em desenho largo de verde na base."""
+    """Green House. The cropped plant stem picked up scratches and holes at the bottom. Require a
+    wide green area at the base."""
     q = o[..., :3].astype(int); a = o[..., 3] > 200; y = np.flatnonzero(a.any(1))
     if not len(y): return u
     b = slice(max(y[-1] - 9, 0), y[-1] + 1); k = a[b] & (abs(q[b] - np.array((114, 160, 68))).max(-1) < 14)
     if k.sum() <= 60: return u
-    v = a & (abs(q - np.array((114, 160, 68))).max(-1) < 24); m = np.repeat(np.repeat(v, E, 0), E, 1)[..., None]      # só no verde: pétala e dente que chegam à base ficam como estão
+    v = a & (abs(q - np.array((114, 160, 68))).max(-1) < 24); m = np.repeat(np.repeat(v, E, 0), E, 1)[..., None]      # restrict to green to protect petals and teeth reaching the base
     return np.where(m, rodape(u, o), u).astype(np.float32)
 def preto_cheio(u, o):
-    """Greenhouse Closeup: sobrancelha, pupila e contorno grosso que saíram salpicados de pontinhos claros ou vazados. Volta o preto no buraquinho cercado de traço e no miolo que em 1996 é preto de todos os lados; a beira do traço não muda."""
+    """Greenhouse Closeup. Fill light flecks and holes in eyebrows, pupils and thick outlines. Blacken enclosed
+    pinholes and interiors surrounded by black in 1996, preserving stroke edges."""
     from scipy import ndimage as ndi
     up = lambda m: np.repeat(np.repeat(m, E, 0), E, 1); p = (o[..., 3] > 200) & (o[..., :3].max(-1) < 70); d = (u[..., 3] > .9) & (u[..., :3].max(-1) < .2)
     f = ndi.binary_closing(np.pad(d, 4), np.ones((2, 2)))[4:-4, 4:-4] | d; r, n = ndi.label(~f); a = np.bincount(r.ravel()); a[0] = 0; furo = (a[r] > 0) & (a[r] <= 24) & up(o[..., :3].max(-1) < 60)
     m = ((furo | (f & up(p)) | up(ndi.binary_erosion(p, np.ones((3, 3))))) & up(o[..., 3] > 200)).astype(np.float32)[..., None]
     return (u * (1 - m) + np.array([0, 0, 0, 1], np.float32) * m).astype(np.float32)
-TODOS = {'Greenhouse Closeup': [preto_cheio], 'Green House': [haste], 'Game Room Closeup': [fagulha], 'Kitchen': [tinge((30, 29, 26), (24, 29, 31))], 'Foyer': [chapado((26, 26, 26)), chapado((218, 219, 67)), vidro]}      # regras que valem para a cena toda; só agem onde 1996 tem a cor
+TODOS = {'Greenhouse Closeup': [preto_cheio], 'Green House': [haste], 'Game Room Closeup': [fagulha], 'Kitchen': [tinge((30, 29, 26), (24, 29, 31))], 'Foyer': [chapado((26, 26, 26)), chapado((218, 219, 67)), vidro]}      # scene-wide rules apply only where the original has the target color
 def fecha(x0, y0, x1, y1, n=9):
-    """Dentro da caixa, risco claro fino no meio do preto fica preto."""
+    """Fill thin light scratches in black areas inside the box."""
     def f(u, o):
         from scipy import ndimage as ndi
         u = u.copy(); b = np.s_[round((y0 + M) * E):round((y1 + M) * E), round((x0 + M) * E):round((x1 + M) * E)]; z = u[b]; k = (z[..., 3] > .9) & (z[..., :3].max(-1) < .3); q = np.pad(k, n); c = ndi.binary_closing(q, np.ones((n, n))); m = (c[n:-n, n:-n] & ~k | ndi.binary_erosion(c, np.ones((5, 5)))[n:-n, n:-n]) & (z[..., 3] > .9); z[m] = (0, 0, 0, 1); return u.astype(np.float32)
     return f
 SOLTOS['Library', 343] = junta(fecha(60, 76, 115, 88), fecha(56, 88, 76, 118))
-BC[1] = remenda(*[([(3.75 - .045 * k * 2, 9.2 + 2.05 * k), (7.5 - .02 * k, 8.4 + 2.05 * k)], .5) for k in range(14)], cor=[([(3.7, 7.3), (7.6, 6.9), (7.35, 38.3), (2.4, 37.2)], (222, 222, 220))])      # cueca: as nervuras do cós
+BC[1] = remenda(*[([(3.75 - .045 * k * 2, 9.2 + 2.05 * k), (7.5 - .02 * k, 8.4 + 2.05 * k)], .5) for k in range(14)], cor=[([(3.7, 7.3), (7.6, 6.9), (7.35, 38.3), (2.4, 37.2)], (222, 222, 220))])      # ribbing on the underwear waistband
 TR.update({601: nariz([(63, 80.6), (66, 80), (68.7, 80.6), (68.8, 83.4), (66, 84), (63, 83.6)], (66, 82.2, 2.3, 1.15, 5)), 412: nariz([(46.2, 70), (50, 68.2), (53.3, 68.4), (53.6, 72.4), (50, 73.8), (46.2, 73)], (49.8, 70.6, 2.8, 1.4, -15)),
       280: remenda(cor=[(elipse(17.7, 24, 1.5, 1.8), PRETO), (elipse(22.8, 24.1, 1.1, 1.6), PRETO)]), 437: remenda(cor=[([(10.6, 9.6), (19, 9.5), (19.4, 10.5), (15, 10.7), (11.5, 10.9), (10, 10.4)], PRETO)])})
 AR.update({504: remenda(cor=[([(60.2, 72.6), (61, 71.5), (62.8, 71.2), (63, 72), (61.4, 73)], PRETO)]), 508: remenda(cor=[([(59.6, 72.6), (60.4, 71.4), (62.2, 71.1), (62.4, 72), (60.8, 73)], PRETO)]), 110: remenda(([(73, 120.5), (75.5, 120.7), (77.6, 121.2)], .75)),
       115: remenda(cor=[(elipse(44.6, 54.1, 2.4, 1.65), (223, 109, 23))]), 246: remenda(cor=[([(15.9, 20.6), (17.4, 17.9), (18.6, 18), (19.5, 21.4)], (254, 255, 249)), ([(17, 22.5), (20, 23.2), (25, 25.5), (30, 28.6), (35, 32.5), (36.5, 33.9), (35, 35.6), (28, 31.6), (22, 27.2), (16.5, 24)], (129, 129, 126))])})
 BA.update({955: remenda(cor=[(elipse(72, 47, 1, .9), PRETO)]), 653: remenda(cor=[([(34.2, 70.6), (35.3, 69.4), (37, 69.8), (37.4, 70.8), (35.5, 71.4)], PRETO)])})
 def alisa(cor, folga=22, tom=.3):
-    """Chuvisco cinza no meio de uma cor que em 1996 é lisa (cabeça-armadilha da Trophy Room): volta à cor em volta; o traço e a sombra de verdade ficam."""
+    """Replace gray noise in originally flat fills (Trophy Room trap head) with the surrounding color. Preserve
+    actual shading and strokes."""
     def f(u, o):
         from scipy import ndimage as ndi
-        up = lambda m: np.repeat(np.repeat(m, E, 0), E, 1); q = o[..., :3].astype(int); perto = lambda x, d: abs(x - np.array(cor)).max(-1) <= d; k = up((o[..., 3] > 250) & perto(q, folga) & perto(ndi.median_filter(q, (3, 3, 1)), 12)); z = u[..., :3]; c = np.array(cor) / 255.      # a mediana separa o chuvisco de outra cor vizinha (o pino cinza)
+        up = lambda m: np.repeat(np.repeat(m, E, 0), E, 1); q = o[..., :3].astype(int); perto = lambda x, d: abs(x - np.array(cor)).max(-1) <= d; k = up((o[..., 3] > 250) & perto(q, folga) & perto(ndi.median_filter(q, (3, 3, 1)), 12)); z = u[..., :3]; c = np.array(cor) / 255.      # the median separates noise from a neighboring color (gray pin)
         cheio = u[..., 3] > .98; fora = abs(z - c).max(-1); certo = k & cheio & (fora < .05)
         if certo.sum() < 400: return u
         v = np.median(z[certo], 0); traco = ndi.binary_dilation(ndi.binary_opening(z.max(-1) < .45, np.ones((2, 2))), iterations=2); m = k & cheio & ~traco & (abs(z - v).max(-1) < tom)
@@ -473,7 +495,8 @@ def arco(cor): return remenda((JANELA, .42), fora=[[(27, 42.8), (32, 39), (37, 3
 AR.update({347: arco((253, 250, 195)), 346: arco((69, 64, 6)), 132: remenda(fora=[[(137.5, 162.5), (140, 164.6), (136.4, 166.6), (132.9, 169.9), (130.3, 174.4), (128.9, 180), (128.5, 186.8), (126.3, 187), (126, 175), (131, 167), (135, 162.5)]],
       cor=[([(145.4, 175.8), (147.4, 174.8), (149.6, 180), (147, 180.8)], (234, 227, 195)), ([(153.6, 180), (161.5, 173.4), (163.6, 174.4), (157.6, 180.6)], (234, 227, 195)), ([(140.6, 201), (144.8, 196.2), (147.6, 197), (143, 202.4)], (188, 186, 176)), ([(151, 199.2), (154, 199.7), (152.5, 201.8), (150.4, 201.6)], (188, 186, 176)), ([(164.6, 201.7), (168, 202.2), (167.6, 204.6), (164.8, 204.2)], (188, 186, 176))])})
 def dentes_brancos(u, o):
-    """Dining Room 877 a 887: os dentes, branco-esverdeados em 1996, tinham pegado o creme do saleiro ao lado e a cor pulava no 888."""
+    """Dining Room 877–887. Greenish white teeth picked up the adjacent salt shaker's cream
+    color, causing a jump at 888."""
     from scipy import ndimage as ndi
     c = np.array((245, 255, 245)); k = ndi.binary_dilation((o[..., 3] > 250) & (abs(o[..., :3].astype(int) - c).max(-1) <= 3), iterations=2); z = u[..., :3]; m = np.repeat(np.repeat(k, E, 0), E, 1) & (u[..., 3] > .98) & (z.min(-1) > .84) & (z.max(-1) - z.min(-1) < .12)
     if m.sum() < 40: return u
@@ -483,13 +506,15 @@ DR[889] = junta(remenda(cor=[([(80.1, 44.2), (82, 45.3), (80.5, 49.6), (78.1, 53
 FO[874] = remenda(([(28.5, 58.4), (30, 58.9), (31.5, 57.5)], .55), pele=[[(27.6, 57.6), (30, 57.7), (31, 57.1), (32.6, 57.6), (32.4, 59.4), (30.4, 60.3), (28.6, 60), (27.6, 59)]])
 AM, LET = (213, 175, 68), (209, 154, 71)
 def pastry(u, o):
-    """Game Room 672: o letreiro apagado «Pastry CHEF» volta a ter a barriga do P e a perna do H, com as letras quase da cor do fundo, como em 1996."""
+    """Game Room 672. Restore the bowl of the P and stem of the H in the faded "Pastry CHEF" sign. Keep the
+    original low contrast."""
     from amplo_mao import Tela
     t = Tela(u, (0, 0)); k = forma(t, [(19.8, 10.9), (58.9, 5.7), (59.4, 21.3), (20.4, 25.6)]); z = t.u[..., :3]; a = np.array(AM) / 255.; f = np.clip((a[1] - z[..., 1:2]) / .16, 0, 1) * k * (t.u[..., 3:] > .98) * (z[..., :1] > .7); t.u[..., :3] = z * (1 - k) + (a + (np.array(LET) / 255. - a) * f) * k
     for P in ([(22, 11.3), (23.6, 10.7), (25.6, 10.3), (27.3, 10.8), (27.7, 12.1), (26.8, 13.4), (24.8, 14.4)], [(35.6, 18.9), (35.4, 20.9), (35.3, 23)]): t.traco(solta(P), .62, LET)
     return remenda(cor=[([(63, 20), (64.25, 20), (64.4, 23), (63.3, 23.3)], (174, 127, 127))])(t.u.astype(np.float32), o)
 def olhar(*L):
-    """Olhos em meia-lua pendurados na sobrancelha: (x do começo, x do fim, y da sobrancelha dos dois lados, fundura, pupila x, y, formas de pele em volta)."""
+    """Crescent eyes below the brow. Each entry gives start and end x, brow y at both ends, depth, pupil x and
+    y, and surrounding skin shapes."""
     def f(u, o):
         for x0, x1, a, b, d, px, py, *pe in L:
             s = np.linspace(0, np.pi, 24); m, r = (x0 + x1) / 2, (x1 - x0) / 2; C = np.c_[m - r * np.cos(s), np.interp(m - r * np.cos(s), (x0, x1), (a, b)) + d * np.sin(s) ** .8]; u = remenda((('reta', C), .66), pele=pe, cor=[(C, (224, 228, 182)), (elipse(px, py, .8, 1.05), PRETO)])(u, o)
@@ -514,7 +539,8 @@ GR.update({672: pastry, 807: remenda((elipse(10.5, 7.8, .5, .95), .75), cor=[(el
       398: remenda(([(23.4, 47.8), (25.2, 47.3), (27, 46.5), (28.3, 45.4)], .55), ([(24.1, 46.1), (25.9, 45.6), (27.5, 44.8), (28.9, 43.8)], .55), pele=[[(22.6, 48.2), (23.4, 45.4), (27.6, 43.4), (29.4, 44), (29, 46.4), (25, 48.6)]]),
       1028: remenda(([(24, 17.2), (24.6, 18.9), (25.4, 20.4), (26.8, 21.5), (28.6, 22.1)], .85), pele=[elipse(26.7, 19.9, .9, .7)])})
 def enche(*L, teto=1400):
-    """Mancha fechada pelo traço que saiu com a cor do vizinho: (x, y, cor) acha a mancha por um ponto de dentro e a pinta, com a beira macia. Mancha maior que o teto (vazou) fica como está."""
+    """Recolor an enclosed patch that picked up a neighbor's color. Each (x, y, color) seeds a soft-edged fill.
+    Skip oversized patches that indicate a leak."""
     def f(u, o):
         from scipy import ndimage as ndi
         z = u[..., :3].max(-1); r, _ = ndi.label((z > .22) & (u[..., 3] > .9)); u = u.copy()
@@ -524,7 +550,7 @@ def enche(*L, teto=1400):
         return u.astype(np.float32)
     return f
 def pintas(cor, y1, teto=700):
-    """Furnace, o baço: o miolo de toda mancha miúda fechada acima de y1 volta ao vinho."""
+    """Furnace spleen. Restore burgundy inside each small enclosed patch above y1."""
     def f(u, o):
         from scipy import ndimage as ndi
         z = u[..., :3].max(-1); r, n = ndi.label((z > .22) & (u[..., 3] > .9)); u = u.copy()
@@ -534,7 +560,8 @@ def pintas(cor, y1, teto=700):
         return u.astype(np.float32)
     return f
 def nitido(*C, k=3.2):
-    """Contorno que saiu esfumado (raio da Furnace): dentro das formas, preto é preto, ciano é ciano e fora é vazio."""
+    """Sharpen the blurred Furnace lightning bolt. Use solid black and cyan inside the shapes
+    and transparency outside."""
     def f(u, o):
         from scipy import ndimage as ndi
         class T: t = (u.shape[1] * E, u.shape[0] * E); _p = staticmethod(lambda P: [tuple(v) for v in (np.asarray(P, float) + M) * E * 4])
@@ -572,7 +599,7 @@ FU.update({354: junta(FU.get(354), remenda(cor=[(elipse(10.4, 48.3, .55, .8), PR
       428: junta(FU.get(428), remenda(([(59.6, 10.6), (61.4, 9.4), (62.8, 8.1), (64, 7.1)], .72), cor=[([(62.9, 9.1), (63.7, 8.1), (65.5, 8.9), (65.3, 10.3), (63.1, 9.9)], (146, 131, 149))]))})
 GR[449] = junta(GR.get(449), remenda(cor=[(elipse(126.2, 83.8, .85, .95), (200, 196, 194)), (elipse(137.9, 85.7, .9, .8), (203, 200, 204))]))
 def tom(P, cor):
-    """Pedacinhos claros dentro do contorno P que saíram com outra cor: voltam à de 1996, com a sombra do traço."""
+    """Restore the original color of small light patches within outline P and retain the stroke shadow."""
     def f(u, o):
         from amplo_mao import Tela
         k = forma(Tela(u, (0, 0)), P)[..., 0] > .5; u = u.copy(); z = u[..., :3].max(-1); m = k & (z > .05) & (u[..., 3] > .9); v = z[m & (z > .3)]
@@ -582,7 +609,8 @@ def tom(P, cor):
 KI.update({134: junta(KI.get(134), enche((25.8, 96.8, (99, 156, 157)))), 427: junta(KI.get(427), tom([(32.6, 60.2), (41.3, 59.7), (41.4, 76.3), (35.5, 76.2)], (131, 129, 92))),
       137: junta(KI.get(137), remenda(cor=[(elipse(73.7, 14.5, 1.1, 2.1), (167, 150, 105)), (elipse(73.4, 14.3, .5, 1.4, 6), (152, 136, 96))]))})
 def volta(*C, teto=6000, tol=.012):
-    """Mancha fechada que o ampliador tingiu de outro tom (broche oliva que saiu rosado, interruptor, focinho do chinelo, listra da meia): se em 1996 a cor por baixo dela é uma das C, volta a ser."""
+    """Correct enclosed fills with shifted hues (pinkish olive pin, switch, slipper snout, sock stripe) where
+    the underlying 1996 color belongs to C."""
     def f(u, o):
         from scipy import ndimage as ndi
         O = np.repeat(np.repeat(o, E, 0), E, 1).astype(np.float32); z = u[..., :3].max(-1); r, n = ndi.label((z > .22) & (u[..., 3] > .9)); u = u.copy()
@@ -619,7 +647,7 @@ for L, C in (((603, 604, 605, 610, 599, 570, 1106, 613, 475, 390, 1105, 527, 614
 for i in (199, 724, 308, 747, 750, 542, 1118, 359, 179, 1220): LA[i] = junta(LA.get(i), solto)
 LA.update({599: junta(remenda(([(59.5, 24.2), (62, 23.9), (65, 23.5)], .7), ([(69.8, 16.75), (71.5, 17), (73, 17.25)], .62), (elipse(61.8, 18.9, 2.5, 1.05, 8), .75), cor=[(elipse(62.1, 19, 3.75, 1.75, 8), OLIVA)]), junta(volta(OLIVA), tom([(58, 21), (65, 21.7), (71, 22.9), (65, 23.4), (56.4, 24.3)], OLIVA))),
            642: remenda(([(49.1, 50.8), (49.2, 55.3)], .58), ([(57.9, 53.6), (58.1, 57)], .62), ([(69.5, 51.5), (68.4, 56.8)], .62)), 551: remenda(([(25.6, 41.3), (24.6, 48.1)], .68), ([(26, 59.3), (30, 59.2), (33, 58.7), (36, 58.5)], .72)),
-           309: remenda(([(20.3, 5.95), (22, 6.2), (23.9, 6.45)], .42), ([(18.9, 7.8), (21, 8.2), (23.9, 8.7)], .5))})      # traço que saiu com risquinho claro dentro
+           309: remenda(([(20.3, 5.95), (22, 6.2), (23.9, 6.45)], .42), ([(18.9, 7.8), (21, 8.2), (23.9, 8.7)], .5))})      # stroke with a light scratch inside
 PO = {273: nariz([(11.9, 65.6), (16.8, 65.6), (16.9, 69.1), (14.5, 69.1), (12.5, 68.7), (11.7, 67.6)], (14.3, 67.3, 1.9, 1.2, 5)), 277: nariz([(12.5, 60.6), (16.9, 60.6), (16.9, 64.2), (12.5, 64.2)], (14.1, 62.4, 1.9, 1.1, 0)),
       280: nariz([(11.5, 59.9), (15.8, 59.9), (15.8, 62.2), (14, 62.6), (11.5, 62.3)], (13, 61.1, 2, 1, 5)), 865: nariz([(12.6, 60.4), (15.9, 60.7), (16.1, 62.8), (12.9, 62.9), (12.4, 62)], (14, 61.7, 1.7, .95, 12)),
       795: remenda(('reta', [(31.4, 34.6), (33, 38.6), (33.9, 36.2), (34.8, 40.4), (35.6, 37.8), (36.1, 40.6), (36, 42.6), (35.5, 44.7)]), pele=[[(31.9, 34.9), (35.1, 35.6), (37.2, 38), (37.2, 45), (34.4, 45), (33, 40.2), (30.9, 37.8), (31.2, 35.4)]]),
@@ -638,7 +666,7 @@ PO = {273: nariz([(11.9, 65.6), (16.8, 65.6), (16.9, 69.1), (14.5, 69.1), (12.5,
       1165: remenda(([(48.9, 59.6), (47.8, 60.8), (46.6, 62), (46.1, 63), (46.3, 64.2)], .8), (elipse(44.1, 62, 1.8, 1.35), .62), ([(45.3, 57.4), (46.3, 58.7), (47.7, 59.2), (49, 58.7)], .72), pele=[[(41.7, 60.1), (45.2, 60), (45.9, 60.9), (45.7, 62.6), (46, 64), (41.7, 64)], [(45.5, 59.2), (47.6, 59.5), (48.1, 60), (46.9, 61.2), (45.5, 60.6)]]),
       1166: nariz([(41.2, 63.8), (44.6, 63.4), (44.6, 62.1), (46.3, 62.1), (46.9, 62.6), (45.9, 64), (45.9, 66.9), (41.2, 67)], (44, 65.4, 1.95, 1.2, 0), [(48.6, 62.3), (47.4, 63.5), (46.3, 64.6), (45.9, 65.7), (45.8, 67)]),
       1167: remenda(pele=[[(43.5, 58.8), (45.2, 58.8), (45.1, 59.6), (43.5, 59.6)]]), 1172: remenda(pele=[[(38.4, 57.7), (40.4, 57.7), (40.3, 58.75), (38.4, 58.85)]]), 1174: nariz([(44.7, 166.4), (48.5, 166.4), (48.7, 168), (48.7, 169.2), (47.5, 169.9), (44.7, 169.9)], (47.1, 168.3, 1.8, 1.25, 0)),
-      1009: nariz([(44.6, 62.9), (47.8, 61.9), (50.2, 62.1), (50.2, 63), (49.2, 64.4), (49, 65.8), (44.6, 66)], (47.3, 64.4, 1.9, 1.05, -8), [(51.2, 62.8), (50.3, 63.8), (49.5, 65), (49.6, 66.3)]), 839: remenda(([(39.2, 46.6), (40.3, 47.8), (41.3, 48.1), (42.3, 48)], .62))}      # Pool: narizes do Wesley abertos ou tapados, duas bocas e as pupilas que escorriam
+      1009: nariz([(44.6, 62.9), (47.8, 61.9), (50.2, 62.1), (50.2, 63), (49.2, 64.4), (49, 65.8), (44.6, 66)], (47.3, 64.4, 1.9, 1.05, -8), [(51.2, 62.8), (50.3, 63.8), (49.5, 65), (49.6, 66.3)]), 839: remenda(([(39.2, 46.6), (40.3, 47.8), (41.3, 48.1), (42.3, 48)], .62))}      # Pool. Fix open or filled-in noses on Wesley, two mouths and smeared pupils.
 GH = {375: remenda(cor=[(elipse(101.6, 77.2, 1.1, 1.3), (0, 0, 0))]), 414: remenda(([(21, 75.3), (25, 75.2), (29, 74.7), (33, 73.8), (37, 72.6), (40, 71.6)], 1.3)),
       419: remenda(([(57, 129.4), (58.5, 130.3), (60, 130.1)], .55), pele=[[(56.6, 129), (58.4, 128.9), (60.2, 129), (60.4, 131), (56.8, 131)]]), 492: remenda(cor=[(elipse(172.5, 248.2, 1.9, .6, 15), (0, 0, 0))]),
       562: remenda((elipse(28.9, 79.6, 2.6, 1.35), .72), ([(32, 77.3), (33.4, 77.8), (34.8, 77.3)], .55), pele=[[(31.4, 77), (35.2, 76.9), (35.2, 80), (32, 80.8), (31, 80.8), (30.4, 79.6)]]),
@@ -648,38 +676,39 @@ GH = {375: remenda(cor=[(elipse(101.6, 77.2, 1.1, 1.3), (0, 0, 0))]), 414: remen
       53: remenda(cor=[(elipse(21.2, 28.4, .8, .9), (0, 0, 0))]), 599: remenda(cor=[(elipse(21.4, 208.2, .7, .7), (117, 161, 70)), (elipse(35.5, 256, .8, .4), (117, 161, 70))]),
       110: remenda(([(11.5, 9.6), (14, 10.5), (17, 11), (20, 10.4)], .5)), 112: remenda(([(10, 19.8), (13, 19.1), (16, 19.1)], .6), ([(11, 12.6), (13, 13.1), (14.6, 12.6)], .5))}      # Green House
 def grosso(x0, y0, x1, y1):
-    """Greenhouse Closeup 30, 33 e 48: traço grosso que saiu meio transparente e salpicado; o que já é escuro dentro da caixa fica cheio, menos a beira macia."""
+    """Greenhouse Closeup 30, 33 and 48. Fill dark pixels inside the box to repair translucent, speckled thick
+    lines. Preserve soft edges."""
     def f(u, o):
         from scipy import ndimage as ndi
         a = u[..., 3]; d = (a > .25) & (u[..., :3].max(-1) < .42 * np.maximum(a, 1e-6)); d = ndi.binary_closing(d, np.ones((5, 5))) & (a > .2); m = ndi.binary_erosion(ndi.binary_opening(d, np.ones((6, 6))))
         m = np.maximum(m, .5 * ndi.binary_dilation(m)); k = np.zeros(m.shape, bool); k[max(round((y0 + M) * E), 0):round((y1 + M) * E), max(round((x0 + M) * E), 0):round((x1 + M) * E)] = True; m = (m * k)[..., None].astype(np.float32)
         return np.maximum(u * (1 - m) + np.array([0, 0, 0, 1], np.float32) * m, u * (m < 1)).astype(np.float32)
     return f
-def barra(x0, y0, x1, y1, g=.27, cor=(231, 146, 24)): return remenda(cor=[([(x0, y0 - g), (x1, y1 - g), (x1, y1 + g), (x0, y0 + g)], cor)])      # Pool: a barra do «A» no pote CAT que o Wesley carrega
+def barra(x0, y0, x1, y1, g=.27, cor=(231, 146, 24)): return remenda(cor=[([(x0, y0 - g), (x1, y1 - g), (x1, y1 + g), (x0, y0 + g)], cor)])      # Pool. Crossbar of the A on Wesley's CAT jar.
 for i, c in {995: (23.9, 87.8, 25.4, 87.75), 1005: (70.5, 68.8, 72.4, 69.35), 1006: (68.6, 72.65, 70.5, 73), 1007: (65.7, 75.1, 67.7, 75.6), 1009: (70.85, 73.5, 72.25, 73.8)}.items(): PO[i] = junta(PO.get(i), barra(*c))
 VINHO, LINGUA, MAGENTA, POTE, LETRA = (161, 37, 96), (255, 130, 206), (231, 12, 228), (194, 8, 21), (231, 146, 24)
 def tons(*L):
-    """Várias áreas de cor chapada, cada uma pelo `tom`: L = (contorno, cor)."""
+    """Apply tom (tone correction) to each flat area in L as an (outline, color) pair."""
     def f(u, o):
         for P, c in L: u = tom(P, c)(u, o)
         return u
     return f
 def matiz(P, cor):
-    """Dentro de P, tira o tom errado e guarda o claro e escuro (sola da bota esverdeada, sobrancelha em degradê)."""
+    """Correct hue inside P while keeping the shading (greenish boot sole, eyebrow gradient)."""
     def f(u, o):
         from amplo_mao import Tela
         k = forma(Tela(u, (0, 0)), P)[..., 0] > .5; u = u.copy(); z = u[..., :3].max(-1); m = k & (z > .05); u[..., :3][m] = z[m][:, None] * np.array(cor, np.float32) / max(cor); return u.astype(np.float32)
     return f
-GR[305] = junta(GR.get(305), matiz([(9.6, 37.6), (12, 34.6), (15.1, 32.7), (15.5, 33.6), (16.1, 34.3), (13.6, 36.4)], (234, 193, 125)))      # ponta da garra: creme em 1996, saiu rosada
+GR[305] = junta(GR.get(305), matiz([(9.6, 37.6), (12, 34.6), (15.1, 32.7), (15.5, 33.6), (16.1, 34.3), (13.6, 36.4)], (234, 193, 125)))      # restore the pinkish claw tip to its original cream
 def letra(P, *L, fundo=POTE, cor=LETRA, g=.5):
-    """Letra pequena refeita: limpa P com a cor do fundo e risca as pernas L na cor da letra."""
+    """Redraw a small letter by clearing P to the background color and tracing strokes L in the letter color."""
     def f(u, o):
         u = remenda(cor=[(P, fundo)])(u, o) if P else u
         for l in L: u = fio(u, l, g, cor)
         return u
     return f
 VERDE, VERMELHO = (112, 176, 99), (210, 82, 84)
-for i, f in {995: letra([(26.6, 84.75), (30.1, 84.5), (30.1, 86.6), (29.2, 88.3), (27.7, 88.3), (26.6, 86.6)], [(26.8, 85.75), (29.7, 85.3)], [(28.3, 85.6), (28.5, 87.9)]),      # Pool: o T do «CAT» lia-se Y
+for i, f in {995: letra([(26.6, 84.75), (30.1, 84.5), (30.1, 86.6), (29.2, 88.3), (27.7, 88.3), (26.6, 86.6)], [(26.8, 85.75), (29.7, 85.3)], [(28.3, 85.6), (28.5, 87.9)]),      # Pool, 23 Dec. The T in "CAT" looked like a Y.
              996: letra([(35.2, 86.9), (38.4, 86.9), (38.4, 88), (37.6, 88.1), (36.8, 88.7), (36.1, 89.3), (35.5, 89)], [(35.5, 87.65), (38.1, 87.4)], [(36.75, 87.6), (36.5, 88.8)]),
              994: junta(letra([(16.2, 69.6), (18, 69.2), (22.6, 69.7), (22.4, 71.2), (20.4, 73.2), (18, 73.2), (16.4, 71)], [(17, 70.3), (22.2, 70.6)], [(17, 70.3), (19, 72.9)], [(19.8, 70.5), (18.3, 71.9)]), remenda(cor=[(elipse(12.9, 64.8, .6, 1.5, 20), (0, 0, 0))])),
              745: tom([(5, 6.9), (6.7, 7), (6.5, 8.4), (6, 9.5), (6.1, 11.2), (5, 11)], VINHO),
@@ -693,7 +722,7 @@ for i, f in {995: letra([(18.7, 86.3), (20.4, 85.5), (22.9, 85.6), (22.7, 87.6),
              1141: remenda((elipse(15.8, 71.3, 2.3, 1.35, 18), .75), pele=[[(13, 69.3), (16.8, 69), (19.1, 70.3), (19.1, 72.4), (17, 74), (14.8, 73.6), (12.9, 72)]]), 1134: remenda(cor=[(elipse(23.8, 56, 1.4, 1), (0, 0, 0))]), 604: remenda(cor=[(elipse(24.1, 19.1, 1.1, .8, 20), (0, 0, 0))])}.items(): PO[i] = junta(PO.get(i), f)
 AZUL = (37, 95, 119)
 GH[761] = junta(GH.get(761), remenda(cor=[(elipse(19.1, 62.4, .7, 1.2, -35), (0, 0, 0)), (elipse(20.6, 61.8, .7, .5), (0, 0, 0)), (elipse(21, 63.2, .7, .6), (0, 0, 0))]))
-for i, f in {117: remenda(cor=[([(77.7, 72), (80, 72.6), (84.5, 73.7), (83.6, 74.9), (82, 75.4), (80.2, 75.1), (78.7, 74.1)], AZUL), ([(91.1, 74.3), (96.6, 74.3), (96.2, 75.6), (95, 76.6), (93.6, 76.6), (92, 75.7)], AZUL), ([(80.4, 73), (82, 73.4), (81.2, 75), (79.9, 74.6)], (150, 170, 183)), ([(93.3, 74.4), (94.5, 74.4), (93.9, 76.3), (92.9, 75.9)], (90, 118, 134))]),      # os óculos escuros do bebê tinham virado dois olhos
+for i, f in {117: remenda(cor=[([(77.7, 72), (80, 72.6), (84.5, 73.7), (83.6, 74.9), (82, 75.4), (80.2, 75.1), (78.7, 74.1)], AZUL), ([(91.1, 74.3), (96.6, 74.3), (96.2, 75.6), (95, 76.6), (93.6, 76.6), (92, 75.7)], AZUL), ([(80.4, 73), (82, 73.4), (81.2, 75), (79.9, 74.6)], (150, 170, 183)), ([(93.3, 74.4), (94.5, 74.4), (93.9, 76.3), (92.9, 75.9)], (90, 118, 134))]),      # the baby's sunglasses looked like eyes
              124: tom([(44.2, 66.2), (45.6, 65.3), (47, 65.2), (46.9, 66.4), (45.2, 67)], AZUL), 365: remenda(cor=[(elipse(9.7, 4.2, .6, .6), (20, 24, 24)), (elipse(13.4, 4.1, .6, .75), (20, 24, 24))]),
              366: remenda((elipse(17.7, 6.1, 2.95, 1.95), 1), cor=[(elipse(17.7, 6.1, 3.2, 2.3), (194, 226, 228)), (elipse(17.4, 6.3, .7, .65), (0, 0, 0))]),
              636: remenda(([(15.4, 14), (18, 14.4), (20.5, 14.6), (23.4, 15.2)], .8), ([(18.9, 12.4), (18.7, 14.2)], .5), pele=[[(15.6, 14.6), (22.4, 15.4), (21.8, 16.6), (15.6, 16.2)]], cor=[([(16.9, 11.7), (18.4, 12), (22, 13.8), (21, 14.4), (16.9, 13.9)], (246, 255, 247))]),
@@ -702,10 +731,11 @@ for i, f in {117: remenda(cor=[([(77.7, 72), (80, 72.6), (84.5, 73.7), (83.6, 74
              323: remenda(cor=[([(41, 116.3), (46.4, 116.5), (45.9, 118), (45, 119), (43, 119.2), (41.6, 118.2)], (242, 242, 204)), (elipse(44.4, 118.6, .8, .85), (0, 0, 0)), ([(47.7, 116.7), (51.5, 116.3), (51.2, 117.9), (50, 119), (48.2, 119.1), (47.2, 118.2)], (242, 242, 204)), (elipse(49.6, 118.5, .8, .9), (0, 0, 0))]),
              623: tom(elipse(17.9, 15.3, 2.9, 1.6, -8), LINGUA)}.items(): GH[i] = junta(GH.get(i), f)
 FEITOS = {**{('Bedroom 2', i): f for i, f in B2.items()}, **SOLTOS, **{(c, i): f for c, L in {'Intro Drod Closeup': ID, 'Ante Room': AR, 'Bathroom': BA, 'Trophy Room': TR, 'Bedroom 2 Closet': BC, 'Foyer': FO, 'Dining Room': DR, 'Hall 2': H2, 'Kitchen': KI, 'Furnace': FU, 'Game Room': GR, 'Laundry': LA, 'Pool': PO, 'Green House': GH, 'Greenhouse Closeup': {30: grosso(-4, -4, 999, 999), 48: grosso(-4, -4, 200, 200), 33: junta(grosso(215, 175, 262, 222), remenda(cor=[([(231.5, 189), (234.5, 189), (238.5, 196), (238.5, 199.5), (234, 197.5), (231.5, 194)], (0, 0, 0))]))}}.items() for i, f in L.items()}}
-FEITOS.update({(c, i): fora_so for c, L in {'Intro Sc.P': (22, 23, 24, 25), 'Intro Sc.S': (35, 40), 'Intro Sc.U': (7, 30, 31)}.items() for i in L})      # abertura: ciscos do filme, quase invisíveis em 1996, em volta das veias, da cabeça e da sombra
+FEITOS.update({(c, i): fora_so for c, L in {'Intro Sc.P': (22, 23, 24, 25), 'Intro Sc.S': (35, 40), 'Intro Sc.U': (7, 30, 31)}.items() for i in L})      # intro film specks around the veins, head and shadow, barely visible in 1996
 FEITOS['Intro Sc.S', 35] = junta(fora_so, grosso(40, 45, 60, 88)); FEITOS['Intro Sc.U', 30] = junta(fora_so, remenda(fora=[elipse(377.4, 429.4, 1.5, 1.5)]))
 def lingua(u, o):
-    """Língua pequena que saiu rabiscada de pêssego e branco: só os dois tons de 1996, rosa e a beira magenta."""
+    """Replace peach and white scratches on the small tongue with its two original
+    colors, pink and a magenta edge."""
     from scipy import ndimage as ndi
     c = u[..., :3] / np.maximum(u[..., 3:], 1e-6); r, g, b = c[..., 0], c[..., 1], c[..., 2]; m = (u[..., 3] > .5) & (r > .72) & (b > .42 * r) & (g < .84 * r); m = ndi.binary_opening(ndi.binary_closing(m, np.ones((3, 3))) & (r > .6) & (b > .4 * r), np.ones((2, 2)))
     k = ndi.gaussian_filter(np.where(m, np.clip((g / np.maximum(r, 1e-6) - .22) / .16, 0, 1), 0), 1) / np.maximum(ndi.gaussian_filter(m.astype(float), 1), 1e-6); k = np.clip((k - .3) / .4, 0, 1)[..., None]
@@ -719,20 +749,20 @@ O24 = {**{i: lingua for i in (27, 38, 70, 72, 73, 75, 76)}, 63: nariz([(10.8, 53
        127: remenda(cor=[([(80, 60.4), (81.4, 59.6), (82, 60.2), (80.8, 61.4), (80, 61.6)], (0, 0, 0)), (elipse(65, 79.4, 1, .8, -35), (0, 0, 0))]), 11: remenda(cor=[([(-.5, 105.6), (4, 103.6), (9, 101.8), (8.6, 104), (3, 109), (-.5, 109.4)], (22, 24, 26))]),
        10: remenda(cor=[([(29.9, 41.3), (38.4, 41.7), (38.2, 42.6), (34, 42.6), (30.6, 42.4)], (243, 255, 214))])}
 SARDA = (222, 110, 24)
-O24[77] = remenda(('reta', [(31.3, 61.2), (31.7, 64.3)], ), cor=[([(27, 62.15), (30, 61.6), (34.3, 61.35), (35.1, 63.9), (27, 64)], (243, 249, 245))], g=.5)      # risco torto que atravessava o dente
-O24[64] = remenda(cor=[([(3.4, 36.5), (6, 35.3), (10, 33.8), (10, 34.9), (6, 36.7), (3.4, 38)], (0, 0, 0)), ([(21, 33.9), (24, 36.1), (26.3, 38.8), (25.6, 39), (23, 36.7), (20.8, 34.8)], (0, 0, 0))])      # sobrancelha rajada
-O24[75] = lambda u, o, f=remenda(cor=[(elipse(47.4, 55.3, 1.75, 1.15, -40), SARDA)]): f(lingua(u, o), o)      # sarda em vírgula
-O24[188] = remenda(pele=[[(150.2, 59.4), (152, 59.8), (152.6, 62.5), (151.6, 65.6), (149.5, 67.4), (147, 67), (146.3, 65), (147.6, 62.8), (149.6, 62.4)]], cor=[(elipse(148.7, 64.8, 1.75, 1.8, 0), SARDA), (elipse(151.2, 62.2, .75, 1.6, 0), SARDA)])      # duas sardas que viraram um caracol
+O24[77] = remenda(('reta', [(31.3, 61.2), (31.7, 64.3)], ), cor=[([(27, 62.15), (30, 61.6), (34.3, 61.35), (35.1, 63.9), (27, 64)], (243, 249, 245))], g=.5)      # crooked line across the tooth
+O24[64] = remenda(cor=[([(3.4, 36.5), (6, 35.3), (10, 33.8), (10, 34.9), (6, 36.7), (3.4, 38)], (0, 0, 0)), ([(21, 33.9), (24, 36.1), (26.3, 38.8), (25.6, 39), (23, 36.7), (20.8, 34.8)], (0, 0, 0))])      # streaky eyebrow
+O24[75] = lambda u, o, f=remenda(cor=[(elipse(47.4, 55.3, 1.75, 1.15, -40), SARDA)]): f(lingua(u, o), o)      # comma-shaped freckle
+O24[188] = remenda(pele=[[(150.2, 59.4), (152, 59.8), (152.6, 62.5), (151.6, 65.6), (149.5, 67.4), (147, 67), (146.3, 65), (147.6, 62.8), (149.6, 62.4)]], cor=[(elipse(148.7, 64.8, 1.75, 1.8, 0), SARDA), (elipse(151.2, 62.2, .75, 1.6, 0), SARDA)])      # two freckles merged into a spiral
 FEITOS.update({('Outro Sc.24', i): f for i, f in O24.items()})
-FEITOS.update({('Outro Sc.25', i): solto for i in range(3, 14)})      # poeira do filme no cabelo e no rosto
-FEITOS.update({('Outro Sc.26', i): (lambda u, o: fora_so(rodape(u, o, 70), o)) if i in (27, 28, 30, 31, 33, 34) else fora_so for i in range(80)})      # ciscos do filme em volta e o risco falso rente à barra cortada da calça (30, 31, 34)
-FEITOS['Final', 2] = remenda(([(39, 62), (41.4, 62.45), (43.5, 62.5), (45.6, 62.1), (47, 61.4)], .9), cor=[([(41.6, 60.4), (45.4, 60.4), (45.8, 61.6), (43.6, 62.3), (41.6, 62)], (219, 105, 98))])      # laçada falsa na linha de baixo do nariz
-FEITOS['Outro Sc.26', 33] = junta(FEITOS['Outro Sc.26', 33], remenda(cor=[([(52.5, 204.6), (57, 203.7), (63, 203), (70, 203), (76, 203.5), (81, 204.1), (86, 204.8), (86, 205.1), (76, 205), (66, 205), (58, 205.3), (52.5, 205.2)], (59, 78, 99))]))      # a nesga da calça estava roxa
+FEITOS.update({('Outro Sc.25', i): solto for i in range(3, 14)})      # film dust on hair and face
+FEITOS.update({('Outro Sc.26', i): (lambda u, o: fora_so(rodape(u, o, 70), o)) if i in (27, 28, 30, 31, 33, 34) else fora_so for i in range(80)})      # film specks and a spurious stroke along the cropped trouser hem (30, 31, 34)
+FEITOS['Final', 2] = remenda(([(39, 62), (41.4, 62.45), (43.5, 62.5), (45.6, 62.1), (47, 61.4)], .9), cor=[([(41.6, 60.4), (45.4, 60.4), (45.8, 61.6), (43.6, 62.3), (41.6, 62)], (219, 105, 98))])      # stray loop along the bottom of the nose
+FEITOS['Outro Sc.26', 33] = junta(FEITOS['Outro Sc.26', 33], remenda(cor=[([(52.5, 204.6), (57, 203.7), (63, 203), (70, 203), (76, 203.5), (81, 204.1), (86, 204.8), (86, 205.1), (76, 205), (66, 205), (58, 205.3), (52.5, 205.2)], (59, 78, 99))]))      # the sliver of trousers had turned purple
 FEITOS['Final', 2] = junta(FEITOS['Final', 2], remenda(cor=[(elipse(43.5, 62.9, 1, .45), (0, 0, 0))]))
-SEM_MAO = {('Lab Game', 11)}      # as quatro gotinhas da bolha são do desenho de 1996: o amplo_mao.py tirava três como se fossem resto do recorte
+SEM_MAO = {('Lab Game', 11)}      # all four bubble droplets are original. amplo_mao.py mistook three for cropping debris.
 
 def conserta(c, i, antes, u, o):
-    """antes = o ampliado antes da mão; u = depois dela."""
+    """antes holds the upscale before manual edits and u the result."""
     f = FEITOS.get((c, i)); u = antes if (c, i) in SEM_MAO else u; u = f(u, o) if f else u
     for f in TODOS.get(c, ()): u = f(u, o)
     if c == 'Bedroom 2' and i in SUJO:

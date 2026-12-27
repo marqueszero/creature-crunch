@@ -1,5 +1,7 @@
-"""Prova de movimento de uma cena: mede o tremor de todas as animações diferentes e monta tiras de quadros seguidos (1996 em cima, novo embaixo) das mais longas e da que mais treme.
-Uso: [CC_JUNTOS=4] amplo_mexe.py PACOTE CENA PASTA_SAIDA [tiras=3] [ARQUIVO:SECAO:QUADRO …]   (com ARQUIVO…, só essas tiras, a partir da troca QUADRO)"""
+"""Measure jitter across distinct scene animations. Show consecutive frames of the longest and shakiest
+sequences, with the original above the new art.
+  [CC_JUNTOS=4] amplo_mexe.py PACKAGE SCENE OUTPUT_DIR [strips=3] [FILE:SECTION:FRAME …]
+File:section:frame arguments select just those strips starting at the specified transition."""
 import sys, os, multiprocessing as mp
 import numpy as np
 from PIL import Image, ImageDraw
@@ -14,7 +16,7 @@ def chaves(c, arq, s):
         if not R or R[-1] != t: R.append(t)
     return R
 def le(c, arq, s, a, b):
-    """Só as trocas a…b, cada quadro diferente uma vez."""
+    """Keep only transitions a…b, each distinct frame once."""
     um = abre(PAC, c); cx = V.caixa_de(c, arq, s); L = []; ant = None
     for z in V.quadros(c, arq, s, um, cx):
         if ant is not None and (z[0] == ant[0]).all() and (z[1] == ant[1]).all(): continue

@@ -1,7 +1,7 @@
-// Das milhares de receitas que momentos-acha.mjs achou, escolhe o menor grupo que mostra tudo: primeiro uma para cada alvo que
-// responde ao clique, depois as que trazem trecho de vídeo que ainda não apareceu. Escreve em capitulos.json, com nomes provisórios em
-// inglês (os do disco) para os momentos novos; os que já têm nome ficam com ele.
-//   node ferramentas/momentos-escolhe.mjs achados.json [mais.json …]
+// Choose a small set covering the thousands of recipes from momentos-acha.mjs. Pick one per responsive
+// target, then cover remaining video segments. Write capitulos.json, keeping existing names and using
+// temporary English disc names for new moments.
+//   node ferramentas/momentos-escolhe.mjs achados.json [more.json …]
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { abrirPacote, json } from '../teste/pacote.mjs'
@@ -11,7 +11,10 @@ const ARQUIVO = join(import.meta.dirname, 'capitulos.json'), escrito = json(ARQU
 const receitas = process.argv.slice(2).flatMap(f => { const d = JSON.parse(readFileSync(f, 'utf8')); return d.receitas ?? Object.entries(d).filter(([, r]) => r.h.length).map(([k, r]) => ({ i: r.i, h: r.h, v: k.startsWith('quem:') ? [] : [[k + '@0', r.q - r.h.at(-1)[0]]] })) })
 const eTrecho = k => /@\d+$/.test(k), falhou = []
 
-/** Refaz a receita e mede, quadro a quadro, o que aparece depois do último clique (ou da espera): { v: Map(trecho → quadro), melhor, … }. */
+/**
+ * Replay and measure each frame after the last click or wait. v maps segments to frames and
+ * melhor records the best result.
+ */
 function medir(r) {
   const base = r.h.length ? r.h.at(-1)[0] : pontos[r.i].quadro, comeco = Math.max(pontos[r.i].quadro, r.h.at(-2)?.[0] ?? 0, base - 12), j = refazer(pacote, pontos, r, comeco)
   const cena = j.quadro().cena, v = new Map(), antes = new Set(), cenas = new Set([cena]), quadros = [], sons = new Set(), mudos = new Set(j.vozes().map(v => v.id))
@@ -28,7 +31,7 @@ function medir(r) {
   }
   return { r, cena, v, antes, cenas: [...cenas], sons, quadros, base, comeco }
 }
-/** Os retângulos [x, y, x2, y2] do que o vídeo mostra agora, dentro do palco. */
+/** Visible onstage video rectangles [x, y, x2, y2]. */
 function caixas({ video, quadro }) {
   return midia.cenas[video.cena].videos[video.arquivo][video.secao].faixas.flatMap(f => {
     let q = quadro
@@ -40,7 +43,7 @@ function caixas({ video, quadro }) {
     return []
   })
 }
-/** O pedaço do palco que a imagem mostra: em volta do que acontece, em 4:3, com folga. */
+/** Crop a 4:3 stage view around the action with padding. */
 function recortar(lista) {
   const x = Math.min(...lista.map(c => c[0])), y = Math.min(...lista.map(c => c[1])), x2 = Math.max(...lista.map(c => c[2])), y2 = Math.max(...lista.map(c => c[3]))
   const w = Math.min(640, Math.max(250, (x2 - x) * 1.35, (y2 - y) * 1.35 * 4 / 3)); if (w > 560) return null
@@ -49,18 +52,18 @@ function recortar(lista) {
 }
 
 const vistos = new Set(), ouvidos = new Set(), quem = new Set(), escolhidos = []
-/** O momento de uma medida, mostrando sobretudo `alvos` (os trechos que ele traz). */
+/** Build a moment from a measurement, favoring its target segments (alvos). */
 function escolher(m, alvos, nome, soFala) {
   const ha = m.quadros.filter(([, , vs]) => vs.some(([k]) => alvos.has(k)))
   const primeiro = ha[0]?.[0] ?? m.base + 24, clica = primeiro - m.base <= 40 && m.r.h.length > 0
   const de = clica ? m.comeco : Math.max(m.comeco, primeiro - 26)
-  // A foto: onde o que é deste momento ocupa mais a tela; entre iguais, o meio.
+  // Choose the thumbnail where the moment's content fills the most screen space. Break ties at the midpoint.
   const daSala = ha.filter(([, cena]) => cena === m.cena || /Closeup|Lab Game/.test(cena)), peso = (daSala.length ? daSala : ha).map(([q, , vs]) => [q, vs.reduce((a, [k, cs]) => a + (alvos.has(k) ? cs.reduce((s, c) => s + (c[2] - c[0]) * (c[3] - c[1]), 0) : 0), 0)]).filter(([q]) => q >= de && q < primeiro + 200), topo = Math.max(...peso.map(([, p]) => p)), bons = peso.filter(([, p]) => p >= topo * .93)
   const quadroDaFoto = bons[bons.length >> 1]?.[0] ?? primeiro + 10, foto = quadroDaFoto - de, cenaNoComeco = m.quadros.find(([q]) => q >= de)[1]
   const quadroDoPonto = pontos[m.r.i].quadro, naFoto = m.quadros.find(([q]) => q === quadroDaFoto)?.[1] ?? m.cena
   const sala = /Closeup|Lab Game|Inventory/.test(naFoto) ? /Inventory/.test(m.cena) ? pontos[m.r.i].cena : m.cena : naFoto
   const cap = escrito.capitulos.findLast(c => c.cena === sala && (c.cena !== 'Foyer' || c.quadro <= quadroDoPonto)) ?? escrito.capitulos.findLast(c => c.quadro <= quadroDoPonto)
-  // O recorte segue o alvo clicado, se é ele que se mexe; numa resposta falada, o lugar do clique.
+  // Follow the clicked target if it moves. For spoken responses center the crop on the click.
   const la = m.quadros.find(([q]) => q === quadroDaFoto)?.[2] ?? [], [, x, y] = m.r.h.at(-1) ?? [], arquivo = nome.split('/')[1].toUpperCase() + '#'
   const doAlvo = la.filter(([k]) => alvos.has(k) && k.split('/')[1].startsWith(arquivo)).flatMap(([, c]) => c), todas = la.filter(([k]) => alvos.has(k)).flatMap(([, c]) => c)
   const corte = /Closeup|Lab Game/.test(m.quadros.find(([q]) => q === quadroDaFoto)?.[1]) ? null : recortar(soFala && x !== undefined ? [[x, y, x, y]] : doAlvo.length ? doAlvo : todas.length ? todas : [[0, 0, 640, 480]])
@@ -69,11 +72,11 @@ function escolher(m, alvos, nome, soFala) {
   escolhidos.push({ em: cap.id, cena: cenaNoComeco, nome, traz: soFala ? [`fala:${nome}`] : [...alvos], ...!clica && { de }, foto, ...corte && { corte }, r: { i: m.r.i, ...m.r.s !== undefined && { s: m.r.s }, h: m.r.h } })
 }
 
-// 1. Cada alvo que responde ao clique: a receita mais curta que mostra algo que não estava na tela.
+// 1. For each responsive target, take the shortest recipe revealing something new.
 const porQuem = Map.groupBy(receitas.filter(r => !r.espera && r.h.length), r => r.h.at(-1)[4]), quietos = []
 for (const alvo of cliquesDoRoteiro(pacote.roteiro)) {
   const lista = porQuem.get(alvo); if (!lista) { falhou.push(alvo); continue }
-  if (alvo === 'Inventory/Return/Clicked') { quem.add(alvo); quietos.push(alvo); continue } // só fecha o inventário
+  if (alvo === 'Inventory/Return/Clicked') { quem.add(alvo); quietos.push(alvo); continue } // only closes the inventory
   let melhor = null
   for (const r of lista.sort((a, b) => a.h.length - b.h.length || b.v.length - a.v.length).slice(0, 6)) {
     let m; try { m = medir(r) } catch { continue }
@@ -83,7 +86,7 @@ for (const alvo of cliquesDoRoteiro(pacote.roteiro)) {
   }
   if (!melhor) { falhou.push(alvo); continue }
   quem.add(alvo)
-  // Nenhuma imagem nova: só entra se disser algo que ninguém disse, e a foto é de quem fala.
+  // With no new images, require new dialogue and show the speaker in the thumbnail.
   if (!melhor.traz.size) {
     if (!melhor.falas || alvo.endsWith('RightClicked')) { quietos.push(alvo); continue }
     const aqui = new Set([...melhor.m.v.keys()].filter(k => !melhor.m.antes.has(k)))
@@ -91,7 +94,7 @@ for (const alvo of cliquesDoRoteiro(pacote.roteiro)) {
   }
   escolher(melhor.m, melhor.traz, alvo)
 }
-// 2. O que ainda não apareceu.
+// 2. Cover unseen segments.
 const falta = new Set(receitas.flatMap(r => r.v.map(([k]) => k)).filter(k => eTrecho(k) && !vistos.has(k)))
 for (;;) {
   for (const k of falta) if (vistos.has(k)) falta.delete(k)
@@ -104,7 +107,7 @@ for (;;) {
 }
 
 const todosOsSons = new Set(receitas.flatMap(r => r.v.map(([k]) => k)).filter(k => k.startsWith('som:')).map(k => k.slice(4)))
-// 3. Nomes: os de antes ficam, reconhecidos pelo que o momento traz.
+// 3. Match moments by content to preserve existing names.
 const slug = t => t.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''), ids = new Set()
 const antes = new Map(escrito.momentos.filter(m => m.traz).map(m => [m.traz[0], m]))
 const novos = escolhidos.map(e => {
@@ -113,8 +116,8 @@ const novos = escolhidos.map(e => {
   ids.add(id)
   return { id, em: e.em, pt: velho?.pt ?? '', en: velho?.en ?? '', ...velho?.ordem !== undefined && { ordem: velho.ordem }, foto: velho?.fotoFixa ?? e.foto, ...velho?.fotoFixa && { fotoFixa: velho.fotoFixa }, ...e.de && { de: e.de }, ...(velho?.corteFixo ?? e.corte) && { corte: velho?.corteFixo ?? e.corte }, ...velho?.corteFixo && { corteFixo: velho.corteFixo }, quem: e.nome, traz: e.traz, r: e.r }
 })
-const maoCheia = escrito.momentos.filter(m => m.r.q !== undefined) // os da abertura e do final, escritos à mão
-// Os de maior graça vêm primeiro e as portas por último (`ordem`, escrita junto do nome); o resto, na ordem do disco.
+const maoCheia = escrito.momentos.filter(m => m.r.q !== undefined) // hand-written intro and ending entries
+// Put highlights first and doors last using `ordem` (order) beside the name. Keep disc order elsewhere.
 const linhas = l => l.map(x => JSON.stringify(x)).join(',\n')
 writeFileSync(ARQUIVO, `{\n"capitulos": [\n${linhas(escrito.capitulos)}\n],\n"momentos": [\n${linhas([...maoCheia, ...novos.sort((a, b) => (a.ordem ?? 0) - (b.ordem ?? 0))])}\n]\n}\n`)
 const secoes = [...secoesDoRoteiro(pacote)], andam = new Set([...vistos].map(k => k.split('@')[0]))

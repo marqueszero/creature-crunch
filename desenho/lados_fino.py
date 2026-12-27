@@ -1,5 +1,7 @@
-"""A sala larga tecida em 4 vezes e reduzida a 1× só no fim, pela média da área, como o desenho de 1996: a borda da lateral sai tão seca quanto a do miolo.
-O caminho em 1× (lados_base.Sala) roda igual e escolhe os retalhos; aqui eles são postos de novo, no mesmo lugar, com a tinta do cenário já ampliado e consertado (fundo-g). Só as salas de FINAS passam por aqui."""
+"""Synthesize the wide room at 4× and reduce to 1× by area averaging only at the end. This matches the
+sharpness of the original center.
+Run the usual 1× path (lados_base.Sala) to choose patches. Replay them in place with the corrected
+high-resolution background (fundo-g). Use only for rooms in FINAS."""
 import os
 import numpy as np
 from scipy import ndimage as ndi
@@ -8,7 +10,7 @@ import contorno, retalho
 from lados_base import Sala, LADO, ALT, W, fun
 from recorta import RAIZ, MIDIA, desenho, acerta
 K = 4; N = LADO * K; FUNDOS = os.environ.get('CC_FUNDOS_G', '../dados/fundos')
-XS = np.r_[(np.arange(N) + .5) / K - LADO, 640 + (np.arange(N) + .5) / K]; YS = (np.arange(ALT * K) + .5) / K   # as duas laterais lado a lado, em pontos do jogo
+XS = np.r_[(np.arange(N) + .5) / K - LADO, 640 + (np.arange(N) + .5) / K]; YS = (np.arange(ALT * K) + .5) / K   # both side panels together in game points
 LUZ = np.array([.3, .59, .11], np.float32)
 
 def rep(a, k=K): return np.repeat(np.repeat(a, k, 0), k, 1)
@@ -17,7 +19,8 @@ def sobe(a, k=K):
     a = np.asarray(a, np.float32); h, w = a.shape[:2]; z = [np.asarray(Image.fromarray(a[..., c], 'F').resize((w * k, h * k), Image.BILINEAR)) for c in range(a.shape[2])]; return np.stack(z, -1)
 def le(a, y, x): return np.stack([ndi.map_coordinates(a[..., c], [y, x], order=1, mode='nearest') for c in range(a.shape[-1])], -1)
 class Tinta:
-    """Uma imagem da sala nos dois tamanhos: a = 480×854 em 1×; g = só as laterais, em K vezes. Conta e espelho valem para as duas."""
+    """Keep two representations. a is the whole 480×854 room at 1× and g just the sides at K×. Apply arithmetic
+    and reflection to both."""
     __array_priority__ = 100; __array_ufunc__ = None
     def __init__(s, a, g): s.a, s.g = a, g
     def __array__(s, dtype=None, copy=None): return np.asarray(s.a, dtype)
@@ -37,7 +40,8 @@ class Tinta:
     def __getitem__(s, i): assert i == (slice(None), slice(None, None, -1)); return Tinta(s.a[i], s.g[i])
 
 def replica(f, esc, largura, P, O, ok):
-    """O tecido do retalho.tece com os mesmos retalhos, na imagem K vezes maior: cada um acerta a emenda em até meio ponto, e o corte é refeito fino."""
+    """Replay the patches from retalho.tece at K×, aligning each seam within half a point and
+    recutting at full resolution."""
     H, L = f.shape[:2]; p, o = P * K, O * K; S = p - o; ny = max(j for j, *_ in esc) + 1; nx = max(i for _, i, *_ in esc) + 1; tela = np.zeros((ny * S + o, o + nx * S + o, 3), np.float32); tem = np.zeros(tela.shape[:2], bool); tela[:H, :o] = f[:, L - o:]; tem[:H, :o] = rep(ok[:, -O:])
     for j, i, Y, X in esc:
         y, x = j * S, i * S; alvo = tela[y:y + p, x:x + p]; t = tem[y:y + p, x:x + p]; Y, X = Y * K, X * K; m_ = t[::2, ::2, None]; n = max(m_.sum(), 1); C = []
@@ -52,16 +56,17 @@ def replica(f, esc, largura, P, O, ok):
     return tela[:H, o:o + largura * K]
 
 class Fina(Sala):
-    seco = .3                                                # quanto sobra do macio das beiras desenhadas (1× já amacia sozinho ao reduzir)
+    seco = .3                                                # residual softness of drawn edges after the smoothing from downsampling to 1×
     def __init__(s, pasta, semente=1996):
         super().__init__(pasta, semente); g = Image.open(f'{FUNDOS}/{pasta}/fundo-g.webp').convert('RGB'); s.G = s._casa(np.asarray(g.resize((640 * K, 480 * K), Image.LANCZOS), np.float32), s.F); s.G0 = s.G; s.C = s.C0 = s.cheia(s.G, s.F); s.g = np.zeros((ALT * K, 2 * N, 3), np.float32)
     def _casa(s, G, F):
-        """O grão miúdo que o ampliador alisou volta, fora das bordas; o tom fica o de 1996. A coluna da beira, que o disco traz com cor trocada, repete a vizinha."""
+        """Restore fine grain away from edges while keeping the 1996 tone. Duplicate the adjacent column at the
+        disc's discolored edge."""
         for c, v in ((slice(0, 6), slice(6, 12)), (slice(-6, None), slice(-12, -6))): G[:, c] = G[:, v][:, ::-1]
         d = F - np.stack([np.asarray(Image.fromarray(G[..., k], 'F').reduce(K)) for k in range(3)], -1); L = F @ LUZ; b = np.exp(-(ndi.maximum_filter(ndi.gaussian_gradient_magnitude(L, .8), 3) / 12.) ** 2)[..., None]; lento = np.stack([ndi.gaussian_filter(d[..., k], 3) for k in range(3)], -1)
         return np.clip(G + sobe(lento) + rep((d - lento) * b), 0, 255)
     def cheia(s, G, F):
-        """Para a textura forte (racha, salpico): reduzida, é exatamente a de 1996."""
+        """Preserve strong textures such as cracks and spatter exactly when reduced to original size."""
         return np.clip(G + rep(F - np.stack([np.asarray(Image.fromarray(G[..., k], 'F').reduce(K)) for k in range(3)], -1)), 0, 255)
     def usa(s, L=()):
         super().usa(L)
@@ -72,7 +77,7 @@ class Fina(Sala):
     def _peca(s, n, i, im):
         a = np.asarray(im, np.float32); a = np.concatenate([a[..., :3] * a[..., 3:] / 255, a[..., 3:]], -1); z = np.stack([np.asarray(Image.fromarray(a[..., k], 'F').resize((im.width * K, im.height * K), Image.BICUBIC)) for k in range(4)], -1)
         al = np.clip((z[..., 3:] - 127.5) * 2.2 + 127.5, 0, 255); return Image.fromarray(np.concatenate([np.clip(z[..., :3] / np.maximum(z[..., 3:], 1) * 255, 0, 255), al], -1).round().astype(np.uint8))
-    # ---------- pintar: em 1× como sempre, e nas laterais em K vezes, só no retângulo do polígono
+    # ---------- paint at 1× as usual and at K× on the sides within each polygon's bounds
     def _mask(s, pols, macio):
         sg = macio * K * (s.seco if macio <= .6 else 1); f = int(3 * sg) + 2; R = []
         for x0, c0 in ((-LADO, 0), (640, N)):
@@ -96,9 +101,9 @@ class Fina(Sala):
     def copia(s, pol, dx, dy, ex=1., ey=1., macio=.35, tom=1.):
         x = (np.arange(W) + .5 - LADO - dx) / ex; y = (np.arange(ALT) + .5 - dy) / ey; Y, X = np.meshgrid(y, x, indexing='ij'); Yg, Xg = np.meshgrid((YS - dy) / ey, (XS - dx) / ex, indexing='ij'); t = np.asarray(tom, np.float32)
         s.pinta([np.asarray(pol, float) * [ex, ey] + [dx, dy]], Tinta(le(s.F, Y - .5, X - .5) * t, le(s.G, Yg * K - .5, Xg * K - .5) * t), macio)
-    # ---------- tinta
+    # ---------- paint
     def _anota(s, faz, *a, **k):
-        """Roda o caminho de 1× guardando os retalhos escolhidos."""
+        """Record the patches selected by the 1× pass."""
         import lados_base; s.nota = {}; z = lados_base._tece
         def anotado(f, ok, *b, **c): esc = []; r = z(f, ok, *b, anota=esc, **c); s.nota.update(esc=esc, ok=ok, fonte=f, bruto=r, P=c['P'], O=c['O']); return r
         lados_base._tece = anotado
@@ -106,7 +111,7 @@ class Fina(Sala):
         finally: lados_base._tece = z
     def tecido(s, lado, T, B, modo='reto', alc=150, **k):
         a = s._anota(super().tecido, lado, T, B, modo=modo, alc=alc, guarda=s.__dict__.setdefault('meio', {}), **k); 
-        if modo == 'reto' or k.get('nitido'): return Tinta(a, rep(fora(a)))     # sem entortar, o 1× já é o ponto de 1996 inteiro
+        if modo == 'reto' or k.get('nitido'): return Tinta(a, rep(fora(a)))     # without warping, each 1× pixel is already a full original sample
         g = s.meio; H, r, f1 = g['H'], g['r'], g['f']; V = g['V']; T, B = fun(T), fun(B); e, sg = (640., 1) if lado == 'd' else (0., -1); x = e + sg * ((np.arange(-alc * K, 0) + .5) / K); v = (np.arange(H * K) + .5)[:, None] / K
         Y = np.repeat(v, len(x), 1) if modo == 'reto' else v + T(x) if modo == 'segue' else T(x) + v / H * (B(x) - T(x)); Y = np.broadcast_to(Y, (H * K, len(x)))
         if 'esc' in s.nota:
@@ -115,7 +120,9 @@ class Fina(Sala):
         else: R = rep(r)
         XX = np.broadcast_to(XS, (ALT * K, 2 * N)); u = (XX - 640) if lado == 'd' else -XX; Yg = np.broadcast_to(YS[:, None], XX.shape); return Tinta(a, np.clip(le(R, np.clip(V(Yg, XX), .5 / K, H - .5 / K) * K - .5, np.clip(u, .5 / K, LADO + 5) * K - .5), 0, 255))
     def fluxo(s, lado, linhas, alc=120, sem=(), sig=12, perto=30, suave=0, graos=1., **k):
-        """O perfil da beira, altura por altura, é a mediana das colunas perto dela: a borda fica seca mesmo onde a linha medida erra meio ponto. O grão perde o que sobrou das bordas e volta com a força que tem em cada altura."""
+        """Use the median of nearby columns for each row of the edge profile. This keeps edges crisp even with
+        a half-point fitting error. Remove edge remnants from grain and restore its
+        original strength per row."""
         a = s._anota(super().fluxo, lado, linhas, alc=alc, sem=sem, sig=sig, perto=perto, suave=suave, graos=graos, **k); n = s.nota; e = 640. if lado == 'd' else 0.; L = sorted(linhas, key=lambda f: float(f(e))); k0 = np.array([float(f(e)) for f in L]); k_ = np.r_[k0[0] - 400, k0, k0[-1] + 400]
         x = e + (1 if lado == 'd' else -1) * (np.arange(-alc * K, 0) + .5) / K; C = np.stack([np.asarray(f(x), float) * np.ones(len(x)) for f in L]); C = np.vstack([C[:1] - 400, C, C[-1:] + 400]); Y = np.stack([np.interp(YS, k_, C[:, j]) for j in range(len(x))], 1); X = np.broadcast_to(x, Y.shape); f = le(s.G, Y * K - .5, X * K - .5); ok = (Y >= 0) & (Y <= ALT)
         for p in sem: m = contorno.pinta([np.asarray(p, float)], ALT, 640, 1.); ok &= ndi.map_coordinates(m, [Y - .5, X - .5], order=1, mode='nearest') < .05
@@ -124,20 +131,21 @@ class Fina(Sala):
         for c in range(3): acum = np.cumsum(np.take_along_axis(z, ordem[..., c], 1), 1); i = (acum < soma[:, None] / 2).sum(1).clip(0, alc * K - 1); t[:, c] = np.take_along_axis(f[..., c], np.take_along_axis(ordem[..., c], i[:, None], 1), 1)[:, 0]
         t = np.stack([np.interp(np.arange(ALT * K), np.nonzero(bom)[0], t[bom, c]) for c in range(3)], -1)
         if suave: t = ndi.gaussian_filter1d(t, suave * K, axis=0, mode='nearest')
-        # perto de borda forte o que sobra não é grão, é a linha medida errando meio ponto: ali entra o grão limpo do lado, espelhado
+        # near strong edges the residual comes from half-point fit errors. Mirror clean
+        # grain from beside the edge.
         forte = ndi.maximum_filter1d(np.abs(ndi.gaussian_filter1d(t, .5 * K, axis=0, order=1, mode='nearest')).max(-1) * K, 3 * K) > 14; limpo = np.nonzero(~forte)[0]
-        # tom local ao longo da linha e o que sobra: o grão
+        # subtract local tone along the line to get grain
         g = lambda a_: ndi.gaussian_filter1d(a_, sig * K, axis=1, mode='nearest'); den = np.maximum(g(w), 1e-3); res = np.stack([f[..., c] - g(f[..., c] * w) / den for c in range(3)], -1) * w[..., None]
         if len(limpo) > 20: j = np.arange(ALT * K); c = limpo[np.abs(limpo[None] - j[:, None]).argmin(1)]; v = np.clip(2 * c - j, 0, ALT * K - 1); v = np.where(forte[v], c, v); v = np.where(forte, v, j); res, ok = res[v], ok[v]
         if sig <= 12:
             f0 = np.sqrt((res[:, ::3] ** 2).mean((1, 2)))
             for eixo in (1, 0): res = res - .85 * ndi.gaussian_filter1d(res, 2.2 * K, axis=eixo, mode='nearest')
-            res *= np.clip(ndi.gaussian_filter1d(f0, 2 * K) / np.maximum(ndi.gaussian_filter1d(np.sqrt((res[:, ::3] ** 2).mean((1, 2))), 2 * K), .1), 1, 1.25)[:, None, None]     # tracinho deitado não é grão (com sig largo é textura: tijolo, tábua)
+            res *= np.clip(ndi.gaussian_filter1d(f0, 2 * K) / np.maximum(ndi.gaussian_filter1d(np.sqrt((res[:, ::3] ** 2).mean((1, 2))), 2 * K), .1), 1, 1.25)[:, None, None]     # exclude short horizontal strokes from grain. With wide sig they count as texture (bricks, boards).
         l = np.abs(res).max(-1); l[~ok] = np.nan
         with np.errstate(all='ignore'):
             import warnings; warnings.simplefilter('ignore'); mad = np.nanmedian(l, 1) * 1.48
         mad = np.nan_to_num(mad, nan=float(np.nanmedian(mad))); mad = ndi.minimum_filter1d(ndi.median_filter(mad, 3 * K, mode='nearest'), 5 * K, mode='nearest'); mad = np.maximum(ndi.gaussian_filter1d(mad, 1.5 * K, mode='nearest'), .4); m = np.abs(res).max(-1) / mad[:, None]; corta = np.minimum(2.6 / np.maximum(m, 1e-6), 1); res = res * (corta / mad[:, None])[..., None]
-        fina = float(np.median(mad)) * .7; mad_ = np.maximum(mad, fina); res = res * (mad / mad_)[:, None, None]   # altura quase lisa não empresta o grão dela aumentado
+        fina = float(np.median(mad)) * .7; mad_ = np.maximum(mad, fina); res = res * (mad / mad_)[:, None, None]   # avoid amplifying grain from nearly flat rows
         r = replica(res, n['esc'], LADO + 6, n['P'], n['O'], n['ok']) * mad[:, None, None] * graos; nv = s.r2.standard_normal((ALT, LADO + 46)) if hasattr(s, 'r2') else np.random.default_rng(s.n).standard_normal((ALT, LADO + 46)); nv = ndi.gaussian_filter(nv, 14)[:, 20:26 + LADO]; nv = sobe((nv / nv.std() * .012 * np.minimum(np.arange(LADO + 6) / 30, 1))[..., None]); r = np.clip(r + t[:, None] * (1 + nv), 0, 255)
         XX = XS; C = np.stack([np.asarray(f_(XX), float) * np.ones(len(XX)) for f_ in L]); C = np.vstack([C[:1] - 400, C, C[-1:] + 400]); V = np.stack([np.interp(YS, C[:, j], k_) for j in range(len(XX))], 1); u = (XX - 640) if lado == 'd' else -XX
         o = le(r, np.clip(V, .5 / K, ALT - .5 / K) * K - .5, np.broadcast_to(np.clip(u, .5 / K, LADO + 5) * K - .5, V.shape)); o[:, u < 0] = s.g[:, u < 0]; return Tinta(a, o)
@@ -146,8 +154,8 @@ class Fina(Sala):
         for a, X, Y, col, q in ((o, np.arange(W) + .5 - LADO, np.arange(ALT) + .5, c, .5), (g, XS, YS, cg, .5 / K)):
             for j in np.nonzero((X < 0) if lado == 'e' else (X > 640))[0]: v = np.array([float(f(X[j])) for f in L]); V = np.clip(np.interp(Y, np.r_[v[0] - 400, v, v[-1] + 400], k_), q, ALT - q); a[:, j] *= np.stack([np.interp(V, Y, col[:, i]) for i in range(3)], -1)
         s.pinta([s.ret(-114, -5, 2, 484) if lado == 'e' else s.ret(638, -5, 754, 484)], Tinta(o, g), 0)
-    # ---------- a emenda, medida e desfeita em K vezes
-    def _tira(s, lado): return s.g[:, :N][:, ::-1] if lado == 'e' else s.g[:, N:]            # vista: a coluna 0 é a da emenda
+    # ---------- measure and remove the seam at K×
+    def _tira(s, lado): return s.g[:, :N][:, ::-1] if lado == 'e' else s.g[:, N:]            # view with the seam at column 0
     def iguala(s, lado, y0=0, y1=ALT, n=12, some=60., alto=9, teto=26):
         super().iguala(lado, y0, y1, n, some, alto, teto); G = s.G if lado == 'd' else s.G[:, ::-1]; t = s._tira(lado); y = slice(y0 * K, y1 * K); k = np.median(G[y, -n * K:], 1) - np.median(t[y, :n * K], 1); k = np.where(np.abs(k).max(1, keepdims=True) > teto, np.nan, k); k = np.stack([np.interp(np.arange(len(k)), np.nonzero(~np.isnan(q))[0], q[~np.isnan(q)]) if (~np.isnan(q)).any() else q * 0 for q in k.T], 1)
         k = ndi.gaussian_filter1d(ndi.median_filter(k, ((2 * alto + 1) * K, 1), mode='nearest'), alto / 2 * K, axis=0, mode='nearest'); t[y] = np.clip(t[y] + k[:, None] * np.exp(-(np.arange(N) / K / some) ** 1.5)[None, :, None], 0, 255)
@@ -163,7 +171,8 @@ class Fina(Sala):
         return Tinta(a, o)
     aperta = .5
     def _seca(s, z):
-        """A borda de 1996 cabe quase toda em um ponto; a média da área deixa um pouco menos. Aperta só onde há borda, sem passar das cores vizinhas."""
+        """Original edges span about one point. Area averaging weakens them slightly. Sharpen only edges and
+        stay within neighboring colors."""
         b = np.stack([ndi.gaussian_filter(z[..., k], .7) for k in range(3)], -1); a, c = ndi.minimum_filter(z, (3, 3, 1)), ndi.maximum_filter(z, (3, 3, 1)); m = np.clip(((c - a).max(-1) - 18) / 24, 0, 1)[..., None]; return np.clip(z + s.aperta * m * (z - b), a, c)
     def imagem(s):
         g = np.stack([np.asarray(Image.fromarray(s.g[..., k], 'F').reduce(K)) for k in range(3)], -1); g = np.concatenate([s._seca(g[:, :LADO]), s._seca(g[:, LADO:])], 1); o = s.a.copy(); o[:, :LADO] = g[:, :LADO]; o[:, LADO + 640:] = g[:, LADO:]; return Image.fromarray(o.round().clip(0, 255).astype(np.uint8))

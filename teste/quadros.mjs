@@ -1,4 +1,6 @@
-// Quadros da partida de partida-1996.json para conferir a arte montada: até N por cena, espalhados. Uso: node teste/quadros.mjs N > quadros.json   ([[cena, quadro, fundo, [[cena, desenho], …]], …])
+// Sample up to N frames spread across each scene of partida-1996.json to inspect compositing.
+//   node teste/quadros.mjs N > quadros.json
+// Each row gives [scene, frame, background, [[scene, drawing], …]].
 import { criarJogo } from '../motor/jogo.js'
 import { abrirPacote, json, PARTIDA_1996 } from './pacote.mjs'
 const { semente, fim, cliques } = json(import.meta.dirname, PARTIDA_1996), jogo = criarJogo({ ...abrirPacote(), semente }), N = +(process.argv[2] ?? 12), porCena = new Map()

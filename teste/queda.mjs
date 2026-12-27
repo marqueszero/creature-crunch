@@ -1,5 +1,6 @@
-// A rede cai três vezes enquanto a sala ainda vem: ela abre, os desenhos continuam de onde pararam e o jogo segue, na arte redesenhada e sem travar.
-// Uso: node teste/queda.mjs [--trechos arquivo do leve.mjs]
+// Drop the network three times as a room loads. Check that artwork downloads resume and the room opens with
+// redrawn art and keeps playing.
+//   node teste/queda.mjs [--trechos file-from-leve.mjs]
 import { parseArgs } from 'node:util'
 import { json } from './pacote.mjs'
 import { playwright } from './playwright.mjs'
@@ -14,9 +15,9 @@ try {
   await abriu; exige(await p.evaluate('jogo.cenas().atual') === 'Lab' && await p.evaluate(`pacote.vista('Lab').arte`) === 'g', 'a sala não abriu na redesenhada')
   await p.waitForFunction(`jogo.estado().quadros > de + 48 && pagina.quadroNaTela()`, null, { timeout: 20000 })
   await p.waitForFunction(`(() => { const { lista, arquivo } = pacote.vista('Lab').nova; return lista.every(d => !d || arquivo.tem(d[0], d[1])) })()`, null, { timeout: 30000 })
-  // O que chegou em pedaços é, byte a byte, o arquivo do servidor.
+  // Compare the reassembled download with the server file byte for byte.
   exige(await p.evaluate(`(async () => { const { lista, arquivo } = pacote.vista('Lab').nova, { v, pasta } = (await (await fetch('/pacote-4k/indice.json')).json()).cenas.Lab, certo = new Uint8Array(await (await fetch('/pacote-4k/cenas/' + pasta + '/g.bin?v=' + v)).arrayBuffer()); return lista.every(d => !d || new Uint8Array(arquivo.ler(d[0], d[1])).every((b, i) => b === certo[d[0] + i])) })()`), 'os bytes não batem')
-  // Mudar de ideia: outra sala antes de a primeira chegar. A abandonada sai da rede e o jogo não acusa erro.
+  // Switch rooms before the first one loads. Cancel its transfer without reporting an error to the player.
   s.mbit = 8
   for (const cena of ['Laundry', 'Pool', 'Laundry', 'Game Room']) { await p.evaluate(sv => { jogo.restaurar(sv); pagina.garantirCenas().then(ok => { if (ok) { som.acertar(jogo.tempoMs()); pagina.desenhar() } }) }, json(op.trechos).find(t => t.cena === cena).sv); await p.waitForTimeout(350) }
   s.mbit = 200; await p.waitForFunction(`caixa.open || (jogo.cenas().atual === 'Game Room' && pagina.quadroNaTela())`, null, { timeout: 30000 }); exige(!await p.evaluate('caixa.open'), 'mudar de sala no meio da carga abriu a caixa de erro'); await p.evaluate('window.de = jogo.estado().quadros')

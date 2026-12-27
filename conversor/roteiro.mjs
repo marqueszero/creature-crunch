@@ -1,8 +1,9 @@
-// Converte os roteiros do disco de 1996 no pacote/roteiro.json (formato em docs/pt/DESENHO.md).
+// Convert the 1996 disc scripts to pacote/roteiro.json. See docs/DESIGN.md for the format.
 //
-//   node conversor/roteiro.mjs [--disco <ADVENTURE[CRUNCH]>] [--pacote <pasta>]
+//   node conversor/roteiro.mjs [--disco <ADVENTURE[CRUNCH]>] [--pacote <directory>]
 //
-// Toda referência sai resolvida: literal, ou dono + nome. Nada de índice do editor nem de "eu".
+// Resolve every reference to a literal or a scope and name. Expand self references
+// and discard editor indices.
 import { pastaDaAventura, DISCO, PACOTE } from './pastas.mjs'
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -14,7 +15,7 @@ const { values: op } = parseArgs({ options: {
   pacote: { type: 'string', default: PACOTE },
 } })
 
-// As constantes do «sistema» que os roteiros usam (INTERRUN.DLL).
+// System constants used by the scripts (INTERRUN.DLL).
 const SISTEMA = {
   HollowPointer: 0, Pointer: 1, North: 2, NorthEast: 3, East: 4, SouthEast: 5, South: 6, SouthWest: 7, West: 8, NorthWest: 9,
   AudioFade: 1, VideoFade: 2, DoClick: 0, DontClick: 1, DontCareClick: 2, MessageBoxYes: 6, MessageBoxNo: 7,
@@ -37,12 +38,12 @@ const aventura = lerAventura(ler('CRUNCH.ADVENTURE.AUTHOR'), 'aventura')
 const avisos = []
 const conta = { rotinas: 0, comandos: 0, desligados: 0 }
 
-/** Tudo que uma rotina enxerga. `cena` é nula nas rotinas da aventura. */
+/** Everything a routine can see. The scene (`cena`) is null for adventure-level routines. */
 function escopo(cena, ator, onde) {
   const falha = texto => { throw new Error(`${onde.join('/')}: ${texto}`) }
   const acharAtor = nome => cena?.atores.find(a => a.nome === nome) ?? falha(`ator «${nome}» não existe`)
 
-  /** Posição de um vídeo ou som na lista do dono. O índice do editor só desempata nome repetido. */
+  /** Find a video or sound in its parent's list. Use the editor index only to break ties between duplicate names. */
   function posicao(lista, ref) {
     const iguais = lista.flatMap((n, i) => n === ref.nome ? [i] : [])
     if (iguais.length === 1) return iguais[0]
@@ -75,11 +76,11 @@ function escopo(cena, ator, onde) {
     return { som: { cena: quem === aventura ? null : cena.nome, arquivo, clipe } }
   }
 
-  /** Valor escrito no roteiro → o que vai no json. */
+  /** Convert a script value to its JSON representation. */
   function literal(v) {
     switch (v.tipo) {
       case 'ator': {
-        // Em declaração, o ator vem como membro da cena; em comando, como dono.
+        // Declarations treat the actor as a scene member. Commands use it as the scope.
         const nome = v.ref.dono === 'cena' ? v.ref.nome : v.ref.dono === 'ator' ? v.ref.de : ''
         return { ator: nome ? acharAtor(nome).nome : null }
       }
@@ -96,7 +97,7 @@ function escopo(cena, ator, onde) {
     }
   }
 
-  /** Variável citada: { de, nome } com `ator` quando é de um. */
+  /** Variable reference with scope and name { de, nome }. Add `ator` for an actor's variable. */
   function variavel(ref, rotina) {
     if (ref.membro !== MEMBRO.variavel) falha(`«${ref.nome}» não é variável`)
     if (ref.dono === 'local' || ref.dono === 'parametro') {
@@ -140,7 +141,7 @@ function escopo(cena, ator, onde) {
       onde.push(r.nome)
       conta.rotinas++
       const saida = {
-        parametros: r.parametros.map(({ nome, tipo }) => ({ nome, tipo })), // o valor de quem chama é o que vale
+        parametros: r.parametros.map(({ nome, tipo }) => ({ nome, tipo })), // the caller's value takes precedence
         locais: r.locais.map(declara),
         comandos: r.comandos.map((c, i) => {
           onde[daqui.length + 1] = `comando ${i}`
@@ -180,7 +181,7 @@ const roteiro = {
   cenas: Object.fromEntries(aventura.cenas.map(nome => [nome, converteCena(nome)])),
 }
 
-// Legível sem ficar enorme: um comando, variável ou trecho por linha.
+// Keep JSON compact and readable with one command, variable or segment per line.
 const SOLTO = 110
 function escreve(v, margem = '') {
   const reto = JSON.stringify(v)

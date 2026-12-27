@@ -1,5 +1,6 @@
-// Passear pelos capítulos no celular: quanto as miniaturas demoram depois que o dedo para, quanto se baixa no caminho, e se /#capitulo e /#momento abrem no lugar certo.
-// Uso: node teste/passeio.mjs [--pasta ".,/tmp/antes"] [--mbit 20] [--ms 40] [--motor webkit] [--ate 21] [--pausa 500]
+// Browse chapters on mobile. Measure thumbnail delay after scrolling stops, bytes transferred and whether
+// /#capitulo and /#momento open at the right place.
+//   node teste/passeio.mjs [--pasta ".,before"] [--mbit 20] [--ms 40] [--motor webkit] [--ate 21] [--pausa 500]
 import { resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { playwright } from './playwright.mjs'
@@ -13,7 +14,7 @@ for (const pasta of op.pasta.split(',')) {
   const vazias = () => p.evaluate(() => [document.querySelector('.cap.meio'), ...document.querySelector('.momentos').children].filter(e => e.getBoundingClientRect().top < innerHeight).filter(e => !e.querySelector('img').complete).length)
   const antes = s.bytes, esperas = []
   for (let k = 1; k <= +op.ate; k++) {
-    // O dedo encosta no cartão, arrasta e solta: o toque começa em cima dele.
+    // Start the gesture on the card itself, then drag and release.
     await p.evaluate(k => { const t = document.querySelector('.trilho'), b = t.children[k]; document.querySelector('.cap.meio').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); t.scrollTo({ left: b.offsetLeft + b.offsetWidth / 2 - t.clientWidth / 2, behavior: 'instant' }) }, k)
     const t = Date.now(); await dormir(60); while (await vazias() && Date.now() - t < 15000) await dormir(30)
     esperas.push(Date.now() - t); await dormir(Math.max(0, +op.pausa - (Date.now() - t)))

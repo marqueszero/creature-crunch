@@ -1,13 +1,13 @@
-// Alguns roteiros de 1996 devolvem o cursor antes de terminar. Clicar nessa hora podia deixar o jogo à espera de
-// um laço que ninguém mais encerra, com o cursor escondido para sempre. Aqui a espera sem saída é reconhecida
-// pela corrente de ordens, e depois de um prazo o motor encerra o laço que a prende ou, sem ordem presa,
-// devolve o cursor. Temporizador de enfeite não conta como saída. Só vale para quem joga, não no gabarito.
+// Some 1996 scripts restore the cursor early. Clicking then can leave it hidden forever while the game waits
+// for a loop nobody will end. Trace order dependencies to detect this state. After a timeout, end the
+// blocking loop or restore the cursor if no order is stuck. Ignore cosmetic timers. Disable recovery for
+// reference comparisons.
 import { fecharLaco } from './video.js'
 import { midiaDaCena } from './ordens.js'
 
-const PRAZO = 24 // um segundo; na partida inteira, com 38.947 quadros de cursor escondido, isso só dura 1 quadro
+const PRAZO = 24 // one second. Across 38,947 hidden-cursor frames in the full playthrough, this condition lasted just 1 frame.
 
-/** Cursor escondido e nada em cena que vá devolvê-lo. */
+/** The cursor is hidden and nothing in the scene can restore it. */
 export function semSaida(j) {
   const { e } = j, m = midiaDaCena(e)
   if (m.cursorVisivel || m.avisos.length || e.avisosSom.length || e.som.fades.length) return false
@@ -18,11 +18,14 @@ export function semSaida(j) {
     && !e.temporizadores.lista.some(t => t.dono.aventura || t.dono.cena === e.cena)
 }
 
-/** Algo que termina sozinho e avisa o roteiro: a rotina do aviso ainda pode devolver o cursor. A música (fila fixa) avisa sempre e não conta. */
+/**
+ * A pending completion handler might restore the cursor. Ignore the fixed music queue, which
+ * always sends notifications.
+ */
 const contaAoRoteiro = (e, m) => m.videos.some(v => v.informa && !v.pausado) || e.som.ondas.some(o => o.informa && o.voltas && !e.som.fixas[o.fila])
   || m.esperas.some(o => o.informa && !e.som.fixas[o.fila] && vai(e, m, o))
 
-/** A ordem um dia é cumprida? Só se cada canal que ela espera acabar. `vistas` corta a espera em círculo. */
+/** An order can run only if every channel it awaits can finish. `vistas` (visited) detects circular waits. */
 function vai(e, m, ordem, vistas = new Set()) {
   if (vistas.has(ordem)) return false
   vistas = new Set(vistas).add(ordem)

@@ -1,5 +1,6 @@
-// Um jogo começado num aparelho abre no outro: dois Chromium de perfis separados, um deles dizendo ser iPhone.
-// Precisa do servidor de saves atrás do mesmo endereço (web/Caddyfile.exemplo). Uso: node teste/aparelhos.mjs [endereço] [pasta das fotos]     apaga no fim os saves que criou
+// Check cross-device saves with two separate Chromium profiles, one posing as an iPhone. Serve saves at the
+// same address (web/Caddyfile.exemplo). Remove the test saves at the end.
+//   node teste/aparelhos.mjs [URL] [screenshot directory]
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { abrir, dormir } from './navegador.mjs'
@@ -37,7 +38,7 @@ try {
   await mac.cdp('Page.reload'); await mac.ate(`!!window.comecar && !comecar.disabled && !trazer.hidden`)
   exige(/^Continuar do iPhone/.test(await mac.js('trazer.textContent')) && !(await mac.js('continuar.hidden')), 'a volta ao Mac não ofereceu o do iPhone junto com o daqui')
   await foto(mac, 'capa-de-volta')
-  // Seguir do iPhone, ou começar de novo, não pode apagar o jogo que estava neste Mac.
+  // Resuming from the iPhone or starting over must preserve the desktop's existing game.
   const daqui = await mac.js(`JSON.parse(localStorage.getItem('creature-crunch:auto')).estado.quadros`)
   await mac.apertar('#trazer'); await mac.ate('window.jogo'); await dormir(300)
   await mac.js(`document.querySelector('[data-acao=carregar]').click()`); await mac.ate('caixa.open'); await foto(mac, 'deixados-para-tras')

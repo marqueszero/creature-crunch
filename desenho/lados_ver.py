@@ -1,5 +1,7 @@
-"""Quem encosta na borda, cena por cena, visto no lugar. Uma folha por cena: a sala com o que está sempre nela e, abaixo, a borda em cada animação cortada.
-Uso: lados_ver.py estados.json SAIDA [pasta …]   → SAIDA/<pasta>.jpg e SAIDA/<pasta>.txt"""
+"""Show each scene's edge contacts in place. Each sheet starts with permanent objects in the room, followed by
+the edge in each clipped animation.
+  lados_ver.py estados.json OUTPUT [folder …]
+Write OUTPUT/<folder>.jpg and OUTPUT/<folder>.txt."""
 import sys, os, json
 import numpy as np
 from PIL import Image, ImageDraw
@@ -8,7 +10,7 @@ from recorta import MIDIA, RAIZ, desenho
 C = MIDIA['cenas']; NOME = {c['pasta']: n for n, c in C.items()}
 
 def estados(est, n):
-    """Os estados de uma cena, do mais visto ao menos. Guarda um arquivo por cena ao lado do estados.json, que tem 48 MB."""
+    """Order scene states by decreasing frequency. Cache one file per scene beside the 48 MB estados.json."""
     p = os.path.join(os.path.splitext(est)[0], n + '.json')
     if os.path.exists(p) and os.path.getmtime(p) >= os.path.getmtime(est): return json.load(open(p))[NOME[n]]
     E = sorted(json.load(open(est)).get(NOME[n], []), key=lambda e: -e[0]); os.makedirs(os.path.dirname(p), exist_ok=True); json.dump({NOME[n]: E}, open(p, 'w')); return E
@@ -22,7 +24,7 @@ def monta(c, cam):
     for a, i in cam: poe(o, a, i)
     return o.convert('RGB')
 def cortes(c, i):
-    """(pontos opacos na coluna 0, na coluna 639)"""
+    """Return opaque point counts in columns 0 and 639."""
     x, w = C[c]['desenhos'][i][5], C[c]['desenhos'][i][3]
     if x > 0 and x + w < 640: return 0, 0
     a = np.asarray(desenho(c, i)[0])[..., 3] > 60
@@ -30,7 +32,7 @@ def cortes(c, i):
 
 def um(a):
     n, E, sai = a; c = NOME[n]; total = sum(e[0] for e in E); L = []; t = []
-    quando = {}                                             # desenho → quantos quadros e o estado mais comum em que aparece
+    quando = {}                                             # map each drawing to its frame count and most frequent state
     for q, p, cam in E:
         for d in {tuple(x) for x in cam}:
             z = quando.setdefault(d, [0, 0, None]); z[0] += q

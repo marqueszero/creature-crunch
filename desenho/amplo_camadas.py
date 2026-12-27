@@ -1,11 +1,20 @@
-"""Camadas MONTADAS como no jogo, 1996 × novo: o que aparece no novo montado e não existe no 1996 montado (risco de baixo que escapa pela borda da peça de cima, contorno em dobro, vão, emenda que se vê).
-Uso: [CC_JUNTOS=8] amplo_camadas.py PACOTE SAIDA [--limiar .2] [--quantas 60] [--antes PACOTE_ANTERIOR] [--continua] [Cena …]
-SAIDA/<pasta>.json = as combinações acusadas, a pior primeiro (peso = tamanho do que se vê × raiz dos quadros na tela); SAIDA/<pasta>.jpg = 1996 | novo em volta de cada uma. As 17.512 combinações (14.752 de dentro de um vídeo, o resto do amplo_combos.py) levam de 2 a 4 min com 10 processos.
-sobras = [(força, camada, x, y, w, h, tipo)]. Tipos: 1 escape · 2 risco repetido · 3 dois contornos correndo juntos · 4 costura entre duas peças da mesma cor. Quem conserta é o amplo_fecha.py (4) e o amplo_encaixe.py (à mão).
+"""Compare layers as composited in the game. Look for lower strokes poking out, double outlines, gaps and seams
+absent from the 1996 composite.
+  [CC_JUNTOS=8] amplo_camadas.py PACKAGE OUTPUT [--limiar .2] [--quantas 60] [--antes PREVIOUS_PACKAGE] [--continua] [Scene …]
+OUTPUT/<folder>.json lists flagged combinations worst first, weighted by visible area times the square root
+of frames on screen. The matching JPG compares old and new crops. With 10 processes, 17,512 combinations
+take 2–4 min (14,752 within a video, the rest from amplo_combos.py).
+sobras lists (strength, layer, x, y, w, h, type). Types are 1 bleed, 2 repeated stroke, 3 parallel outlines
+and 4 seam between matching fills. Use amplo_fecha.py for type 4 and amplo_encaixe.py for manual fixes.
 
-Provado em 23/12/2026 (amplo_camadas_prova.py), em 49 cenas, só contando defeito plantado que muda 4 pontos quadrados ou mais: beira de cima encolhida 231 de 270, peça 2 pontos fora do lugar 237 de 291, fio atravessando a peça 109 de 111. O urso do Hall 2 acusa nas 6 combinações ruins e cala nas 2 limpas (234+229, 251+229).
-Onde é cego: defeito de menos de 4 pontos quadrados (4 de 23 nos dois primeiros tipos); fio de menos de meio ponto ao longo de um risco (de propósito, não se vê); linha nova que 1996 não tem em peça nenhuma (43 de 143: isso é redesenho, quem acha é o amplo_some.py e o olho); fresta de mais de 1,3 ponto entre dois riscos.
-Alarme falso: 1 e 4 são quase sempre reais, mas miúdos. 2 e 3 são lista para olhar, não veredito: dos 622 lugares mais fortes, olhados um a um em 23/12, menos de 15 eram defeito que se vê; o resto é o encontro natural de dois contornos."""
+On 23 Dec 2026, amplo_camadas_prova.py tested 49 scenes. For planted defects affecting at least 4 square
+points, it caught 231/270 shrunken top edges, 237/291 sprites shifted by 2 points and 109/111 hairline
+cracks. It flagged all 6 bad Hall 2 bear combinations and cleared both good ones (234+229, 251+229).
+Blind spots include areas under 4 square points (4/23 for the first two tests), intentionally ignored lines
+under half a point along a stroke, new lines absent from all original layers (43/143, check redraws visually
+and with amplo_some.py), and gaps over 1.3 points.
+Types 1 and 4 are usually real but small. Inspect types 2 and 3 visually. Of the 622 strongest hits reviewed
+on 23 Dec, fewer than 15 were visible defects. The rest were natural joins."""
 import sys, os, json, time, multiprocessing as mp
 import numpy as np
 from PIL import Image, ImageDraw
@@ -20,7 +29,8 @@ F = (127, 158, 190)
 AJ = dict(limiar=.2)
 
 def combos(c):
-    """{(desenhos de trás para a frente): quadros na tela}, de dentro de um vídeo e, de amplo_combos.py, as vistas entre vídeos diferentes."""
+    """Map each back-to-front drawing tuple to its frame count. Include both single videos and cross-video
+    combinations from amplo_combos.py."""
     S = {}
     for L in MIDIA['cenas'][c]['videos'].values():
         for sec in L:
@@ -33,7 +43,8 @@ def combos(c):
 
 @njit(cache=True)
 def entre(C, f, y, x):
-    """Costura é linha fina: a até 1,8 ponto, dos dois lados dela, está a cor chapada f. De um lado só é o contorno que andou um pouco, redesenho."""
+    """A seam has the same flat color f within 1.8 points on both sides. A match on just one side indicates a
+    slightly shifted outline in the redraw."""
     h, w = C.shape[:2]
     for dy, dx in ((0, 1), (1, 0), (1, 1), (1, -1)):
         n = 0
@@ -47,25 +58,29 @@ def entre(C, f, y, x):
 
 @njit(cache=True, fastmath=True)
 def compara(P1, C1, P2, C2, H, W, n, sc, Y0, X0, T0):
-    """P1: camadas de 1996 (n, H, W, 4); P2: as novas (n, h, w, 4) no palco 4,5×; C1, C2: montadas. Devolve por ponto novo a força do defeito, a camada que o mostra (0 = nada, o fundo) e o tipo.
-    1 ESCAPE: a camada mostra ali uma tinta que em 1996, a até meio ponto, ela só tem debaixo de outra; ou se vê o fundo por um vão cercado.
-    2 DOBRO: por dentro da figura, fresta clara de até 1,3 ponto entre o risco de uma camada e o de outra, onde 1996 é escuro. Vira 2 ou 3 em `fresta`.
-    4 COSTURA: onde 1996 é chapado num raio de 1 ponto, a emenda de duas peças deixa ver uma linha de outra cor (a beira de cada peça tem franja ou é meio transparente).
-    O que a camada sozinha já não explica é redesenho dela (amplo_some.py e o olho), não montagem: fica de fora."""
+    """P1 holds the original layers (n, H, W, 4), P2 the new layers (n, h, w, 4) at 4.5×. C1 and C2 are the
+    composites. Return each new pixel's defect strength, visible layer (0 for background) and type.
+    1 BLEED. Ink visible here lay under another layer everywhere within half a point in 1996, or the
+    background shows through an enclosed gap.
+    2 DOUBLE. Inside the figure, strokes on different layers leave a light gap up to 1.3 points wide where
+    the original is dark. `fresta` (gap) assigns type 2 or 3.
+    4 SEAM. Two pieces meet in a region originally flat within 1 point. Fringes or translucent edges leave a
+    line of another color.
+    Skip changes visible on a single layer. Inspect those redraws with amplo_some.py and by eye."""
     h, w = P2.shape[1:3]; V = np.zeros((n + 1, H, W), np.float32); N = np.zeros((H, W), np.int32)
     for y in range(H):
         for x in range(W):
             r = 1.
             for j in range(n - 1, -1, -1): a = P1[j, y, x, 3] / 255.; V[j + 1, y, x] = r * a; r *= 1 - a
             V[0, y, x] = r
-    for j in range(n):                                                         # quantas camadas há a até 1 ponto dali: com uma só não há montagem
+    for j in range(n):                                                         # count layers within 1 point. A single layer cannot cause a compositing error.
         for y in range(H):
             for x in range(W):
                 if P1[j, y, x, 3] < 8: continue
                 for i in range(max(y - 1, 0), min(y + 2, H)):
                     for k in range(max(x - 1, 0), min(x + 2, W)):
                         if N[i, k] >> 4 != j + 1: N[i, k] = ((N[i, k] & 15) + 1) | ((j + 1) << 4)
-    L = np.zeros((H, W), np.uint8)                                              # 1996 chapado em volta
+    L = np.zeros((H, W), np.uint8)                                              # uniform 1996 neighborhood
     for y in range(1, H - 1):
         for x in range(1, W - 1):
             d = 0.
@@ -92,7 +107,7 @@ def compara(P1, C1, P2, C2, H, W, n, sc, Y0, X0, T0):
                 for z in range(3): d = max(d, abs(C2[y, x, z] - C1[i0, k0, z]))
                 if d > (20. if T0 > 30 else 10.) and entre(C2, C1[i0, k0], y, x):
                     tinta = q > 0 and P2[q - 1, y, x, 3] > 249 and max(C2[y, x, 0], C2[y, x, 1], C2[y, x, 2]) < 110
-                    for j in range(max(q - 1, 0), n):                           # só na beira da peça que aparece ali, ou da que passa por cima; longe da beira, e risco preto cheio, é desenho
+                    for j in range(max(q - 1, 0), n):                           # check only edges of the visible or overlying sprite. Solid black strokes away from edges belong to the artwork.
                         if tinta or j != q - 1 and P2[j, y, x, 3] < 8: continue
                         lo = 255; hi = 0
                         for u in range(max(y - 3, 0), min(y + 4, h)):
@@ -131,7 +146,7 @@ def compara(P1, C1, P2, C2, H, W, n, sc, Y0, X0, T0):
 
 @njit(cache=True, fastmath=True)
 def poe(P, C, im, x, y):
-    """Cola um desenho na sua camada P e por cima do montado C."""
+    """Place one drawing on layer P and over composite C."""
     H, W = P.shape[:2]; h, w = im.shape[:2]
     for i in range(max(y, 0), min(y + h, H)):
         for j in range(max(x, 0), min(x + w, W)):
@@ -159,7 +174,7 @@ class Cena:
         return s.n[i]
 
 def caixa(z, k):
-    """Só interessa onde uma camada encosta em outra: união das interseções, com folga de 2 pontos."""
+    """Only touching layers matter. Take the union of their intersections with 2 points of padding."""
     B = []
     for a in range(len(k)):
         for b in range(a):
@@ -178,7 +193,8 @@ def analisa(z, k, nova=None, T0=45.):
 
 @njit(cache=True)
 def solto(m, l, y, x):
-    """Fração dos pontos da fresta em que, do outro lado de um dos dois riscos, está a mesma área de cor da própria fresta: é risco solto no meio da pele (boca, nariz, ruga), e não o contorno entre duas coisas."""
+    """Fraction of gap pixels whose color continues across either stroke. This suggests a line within a fill
+    (mouth, nose, wrinkle on skin) rather than a boundary between objects."""
     h, w = m.shape; n = 0
     for p in range(len(y)):
         eu = l[y[p], x[p]]; ok = False
@@ -194,11 +210,13 @@ def solto(m, l, y, x):
     return n / len(y)
 
 def lasca(g):
-    """Fio de menos de meio ponto ao longo de um risco: é o risco 0,2 ponto para o lado, não se vê, e tapar deixaria um degrau."""
+    """Ignore a hairline under half a point along a stroke. A 0.2-point shift is invisible and
+    filling it would leave a step."""
     return g.sum() / np.hypot(*g.shape) < 1.7
 
 def fresta(g, G, C2, s):
-    """2 = repetição de verdade: riscos soltos lado a lado por 1,8 ponto ou mais. 3 = dois contornos correndo juntos, por igual, por 2,6 ou mais: quase sempre natural do desenho, o olho decide. 0 = o canto de dois contornos que se encontram."""
+    """Type 2 means separate strokes running together for at least 1.8 points. Type 3 means parallel outlines
+    for at least 2.6 points, usually intentional. Check visually. Type 0 is a corner where outlines meet."""
     L = np.hypot(*g.shape)
     if L < 8: return 0
     y0, x0 = max(s[0].start - 24, 0), max(s[1].start - 24, 0); m = C2[y0:s[0].stop + 24, x0:s[1].stop + 24].max(-1) < 110; l, _ = ndi.label(~m); y, x = np.nonzero(g)
@@ -206,18 +224,19 @@ def fresta(g, G, C2, s):
     a, b, c = np.percentile(G[s][g], (15, 50, 85)); return 3 if L >= 12 and b <= 4.3 and c - a <= 2 and g.sum() / L <= 3.5 else 0
 
 def mede(z, k, nova=None):
-    """[(força, camada que aparece, x, y, w, h, tipo)] de cada sobra, a pior primeiro; força = pontos de 1996 de tinta que não devia estar ali."""
+    """Return (strength, visible layer, x, y, w, h, type) per defect, worst first. Strength measures
+    stray ink in 1996 points."""
     r = analisa(z, k, nova)
     if r is None: return []
     S, Q, Z, G, X0, Y0 = r[:6]; C2 = r[9]
-    b = [np.flatnonzero(Z.any(e)) for e in (1, 0)]                            # só o pedaço que tem alguma coisa: rotular o palco todo custa mais que comparar
+    b = [np.flatnonzero(Z.any(e)) for e in (1, 0)]                            # label only occupied regions. Labeling the entire stage costs more than the comparison.
     if not len(b[0]): return []
     e = np.s_[b[0][0]:b[0][-1] + 1, b[1][0]:b[1][-1] + 1]; S, Q, Z, G, C2, X0, Y0 = S[e], Q[e], Z[e], G[e], C2[e], X0 + int(b[1][0]), Y0 + int(b[0][0])
     R = []
     for t in (1, 2, 4):
         m = Z == t
         if not m.any(): continue
-        l, n = ndi.label(m if t < 4 else ndi.binary_dilation(m, np.ones((3, 3)), iterations=3), np.ones((3, 3))); l = l * m      # a costura sai pontilhada: os pedaços vizinhos são um defeito só
+        l, n = ndi.label(m if t < 4 else ndi.binary_dilation(m, np.ones((3, 3)), iterations=3), np.ones((3, 3))); l = l * m      # a seam can appear dotted, so merge neighboring fragments
         if not n: continue
         f = ndi.sum(S, l, range(1, n + 1)) / 20.25
         for j, s in enumerate(ndi.find_objects(l)):
@@ -231,7 +250,7 @@ def mede(z, k, nova=None):
 
 _z = {}
 def CENA(pac, c):
-    k = pac, c, os.path.getmtime(f"{pac}/{MIDIA['cenas'][c]['pasta']}/arte.json")      # cena regravada no meio do caminho é outra
+    k = pac, c, os.path.getmtime(f"{pac}/{MIDIA['cenas'][c]['pasta']}/arte.json")      # treat a scene rewritten during the run as a different scene
     if k not in _z: _z.clear(); _z[k] = Cena(pac, c)
     return _z[k]
 
@@ -247,7 +266,7 @@ def quadro(z, k, b, L, novo=True):
     X0, Y0, X1, Y1 = [int(v * 4.5) for v in b]; P, C = monta1([q for q in (z.nova(i) for i in k) if q is not None], X0, Y0, X1, Y1); return A, Image.fromarray(C.clip(0, 255).astype(np.uint8)).resize((L, L), Image.LANCZOS)
 
 def folha(pacs, R, sai, L=300, col=3):
-    """Um defeito por célula, em volta do pior ponto: 1996 | cada pacote."""
+    """Center each cell on the worst pixel of one defect and compare 1996 with each package."""
     Z = {}; n = len(pacs) + 1; o = Image.new('RGB', (col * (n * (L + 2) + 8), ((len(R) + col - 1) // col) * (L + 14)), (20, 20, 24)); d = ImageDraw.Draw(o)
     for j, r in enumerate(R):
         c, k = r['cena'], r['camadas']; s = r['sobras'][0]; m = max(9, max(s[4], s[5]) * .5 + 6); mx, my = s[2] + s[4] / 2, s[3] + s[5] / 2; b = (round(mx - m), round(my - m), round(mx - m) + round(2 * m), round(my - m) + round(2 * m)); x, y = j % col * (n * (L + 2) + 8), j // col * (L + 14)
@@ -262,11 +281,11 @@ if __name__ == '__main__':
     pac, sai, *a = sys.argv[1:]; k = {}
     for q in ('limiar', 'quantas', 'antes'):
         if '--' + q in a: j = a.index('--' + q); k[q] = a[j + 1]; del a[j:j + 2]
-    if '--continua' in a: a.remove('--continua'); k['continua'] = 1      # pula a cena que já tem lista em SAIDA
+    if '--continua' in a: a.remove('--continua'); k['continua'] = 1      # skip scenes already listed in the output directory
     AJ['limiar'] = float(k.get('limiar', AJ['limiar'])); os.makedirs(sai, exist_ok=True); T = [0, 0, 0]
     L = a or [c for c in MIDIA['cenas'] if os.path.exists(f"{pac}/{MIDIA['cenas'][c]['pasta']}/arte.json")]; L = [c for c in L if not ('continua' in k and os.path.exists(f"{sai}/{MIDIA['cenas'][c]['pasta']}.json"))]; L.sort(key=lambda c: -len(MIDIA['cenas'][c]['desenhos']))
     with mp.Pool(int(os.environ.get('CC_JUNTOS', 4))) as p:
-        S = {c: sorted(combos(c).items()) for c in L}; V = {c: [] for c in L}; falta = {c: -(-len(S[c]) // 40) for c in L}      # de 40 em 40: a sala grande não prende o fim
+        S = {c: sorted(combos(c).items()) for c in L}; V = {c: [] for c in L}; falta = {c: -(-len(S[c]) // 40) for c in L}      # use batches of 40 so a large room cannot hold up the last jobs
         for c, R in p.imap_unordered(lote, [(pac, c, S[c][i:i + 40]) for c in L for i in range(0, len(S[c]), 40)], 1):
             V[c] += R; falta[c] -= 1
             if falta[c]: continue

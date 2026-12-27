@@ -1,5 +1,6 @@
-"""A emenda em números: em cada faixa de 40 pontos de altura, a cor média dos 20 pontos de cada lado da beira do palco e a força do grão. Uso: lados_degrau.py PASTA_1X [pasta …]
-Mostra só o que passa do que o próprio miolo varia ali. É pista de onde olhar, não prova."""
+"""Measure mean color and grain strength over 20 points on each side of the seam in 40-point-high bands.
+  lados_degrau.py PASTA_1X [folder …]
+Show only differences exceeding local variation within the original center. Inspect flagged areas visually."""
 import sys, glob, os
 import numpy as np
 from PIL import Image

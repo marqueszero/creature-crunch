@@ -1,8 +1,8 @@
-// O que os conversores gravam: troca de arquivo de uma vez, fila de programas e som em FLAC.
+// Shared converter output helpers for atomic writes, subprocess scheduling and FLAC encoding.
 import { renameSync, writeFileSync } from 'node:fs'
 import { spawn } from 'node:child_process'
 
-/** Troca o arquivo de uma vez: quem lê nunca vê metade. */
+/** Replace the file atomically so readers always get a complete copy. */
 export function gravar(destino, dados) { writeFileSync(destino + '.tmp', dados); renameSync(destino + '.tmp', destino) }
 
 export function rodar(programa, args, entrada) {
@@ -17,7 +17,7 @@ export function rodar(programa, args, entrada) {
   })
 }
 
-/** Fila simples: segura quem pede quando já há `vagas` rodando. `todas` é o que esperar no fim. */
+/** Queue requests once all `vagas` (slots) are busy. Await `todas` (all jobs) at the end. */
 export function criarFila(vagas) {
   const rodando = new Set(), todas = []
   return { todas, async fila(tarefa) {

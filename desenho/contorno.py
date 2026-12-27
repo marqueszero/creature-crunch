@@ -1,12 +1,13 @@
-"""Campo → curvas fechadas em vetor, alisadas como por mão firme, e a pintura exata delas em qualquer tamanho."""
+"""Trace a field as smooth closed vector curves and rasterize them at any size with exact coverage."""
 import numpy as np
 from numba import njit
 
 @njit(cache=True)
 def _segue(phi):
-    """Contornos do nível 0 (marching squares). Dentro (phi>0) à esquerda, sempre no mesmo sentido. Devolve pontos e começos."""
+    """Trace the zero level with marching squares, always keeping the interior (phi>0) on the left. Return
+    points and start indices."""
     H, W = phi.shape
-    # aresta horizontal h(y,x): entre (y,x) e (y,x+1); vertical v(y,x): entre (y,x) e (y+1,x)
+    # horizontal edge h(y,x) joins (y,x) to (y,x+1). Vertical v(y,x) joins (y,x) to (y+1,x).
     N = H * W
     prox = np.full(2 * N, -1, np.int64)
     def eh(y, x): return y * W + x
@@ -55,7 +56,8 @@ def _segue(phi):
 
 @njit(cache=True, fastmath=True)
 def _firma(p, passo, sig, tol, solta):
-    """Uma curva fechada: reamostra a passo igual e tira o tremido menor que tol; o que passa de solta é forma e fica."""
+    """Resample a closed curve evenly and smooth jitter below tol. Preserve deviations above
+    solta as part of the shape."""
     n = len(p); s = np.zeros(n + 1)
     for i in range(n):
         j = (i + 1) % n
@@ -77,12 +79,12 @@ def _firma(p, passo, sig, tol, solta):
                 j = (i + a - r) % m; o[i, 0] += ker[a] * z[j, 0]; o[i, 1] += ker[a] * z[j, 1]
         return o
     g = media(q); g2 = media(g)
-    lis = 2 * g - g2                        # alisa sem encolher
+    lis = 2 * g - g2                        # smooth without shrinking
     d = np.sqrt((lis[:, 0] - q[:, 0]) ** 2 + (lis[:, 1] - q[:, 1]) ** 2)
     w = np.zeros((m, 2)); 
     for i in range(m):
         w[i, 0] = min(max((solta - d[i]) / (solta - tol), 0.0), 1.0)
-    # o canto não pode ter vizinho meio alisado
+    # avoid partial smoothing next to corners
     rr = max(int(.6 * sig / h), 1); w2 = np.zeros((m, 2))
     for i in range(m):
         v = 1.0
@@ -94,7 +96,7 @@ def _firma(p, passo, sig, tol, solta):
     return q
 
 def curvas(phi, f, passo=.25, sig=1.25, tol=.10, solta=.30, menor=0.22, firme=True):
-    """Lista de curvas fechadas em pontos do original (origem no canto da imagem). menor = área mínima."""
+    """List closed curves in original points from the image corner. menor sets the minimum area."""
     z = np.pad(phi.astype(np.float64), 1, constant_values=-9.); z[z == 0] = 1e-6
     p, ini = _segue(z)
     p = (p - 1 + .5) / f
@@ -148,13 +150,13 @@ def _pinta(A, p, e):
         j = (i + 1) % n; _linha(A, p[i, 0] * e, p[i, 1] * e, p[j, 0] * e, p[j, 1] * e)
 
 def pinta(cs, h, w, escala=4.5):
-    """Área coberta exata, 0 a 1, em h×w pixels."""
+    """Exact coverage from 0 to 1 for an h×w pixel grid."""
     A = np.zeros((h, w + 1), np.float64)
     for c in cs: _pinta(A, c, escala)
     return np.clip(np.abs(np.cumsum(A, 1)[:, :w]), 0, 1).astype(np.float32)
 
 def svg_d(cs, casas=2):
-    """Caminho SVG: Catmull-Rom → Bézier, com um ponto a cada 3 (0,75 ponto do original)."""
+    """Convert Catmull-Rom to a Bézier SVG path using every third point (0.75 original points)."""
     o = []
     for c in cs:
         q = c[::3] if len(c) > 24 else c

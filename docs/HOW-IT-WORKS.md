@@ -9,7 +9,7 @@ The 1996 disc is converted once into ordinary web files. A small engine with no 
                                                                       └─► teste/ (automatic playthroughs)
 ```
 
-The folder names and the comments in the code are in Portuguese: `conversor` is the converter, `motor` the engine, `desenho` the drawing tools, `teste` the tests.
+The code comments are in English. Folder names and identifiers are in Portuguese. The main folders are `conversor` (converter), `motor` (engine), `desenho` (drawing tools) and `teste` (tests).
 
 ## The disc
 

@@ -1,5 +1,6 @@
-// Troca as vozes no meio do jogo, na página, no relógio de verdade: pausa, English, continua; e volta. A escolha fica no aparelho.
-// Uso: node teste/troca-voz.mjs [endereço] [pasta das fotos]
+// Switch voices in the live page during play. Pause, choose English, resume and switch back. Verify that the
+// device remembers the choice.
+//   node teste/troca-voz.mjs [URL] [screenshot directory]
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { abrir, dormir } from './navegador.mjs'
@@ -27,11 +28,11 @@ async function trocar(para) {
 try {
   await n.jogar('pt')
   await n.apertar('#pular'); await n.ate(`jogo.cenas().atual === 'Lab' && jogo.livre()`, 20000)
-  const q0 = (await onde()).quadro; await n.ate(`jogo.estado().quadros > ${q0 + 6}`) // a cena pode estar livre no motor e ainda chegando na tela
+  const q0 = (await onde()).quadro; await n.ate(`jogo.estado().quadros > ${q0 + 6}`) // the engine can accept input before the scene finishes loading on screen
   await n.js(`(() => { window.ouvidos = new Set(); setInterval(() => jogo.vozes().forEach(v => ouvidos.add(pacote.lingua + ' ' + v.arquivo)), 30) })()`)
   const falas = []
   for (const para of ['en', 'pt']) {
-    // O bilhete e o cartaz têm fala do Wesley: a troca pega a fala no meio.
+    // Use Wesley's lines for the note and poster to switch voices mid-sentence.
     await n.ate('jogo.livre()', 20000); await n.noPalco(104, 392); await dormir(700)
     const { antes, depois } = await trocar(para)
     falas.push(`${para}: quadro ${antes.quadro} → ${depois.quadro}, na hora da troca ${antes.no.join(', ') || 'nada'}`)

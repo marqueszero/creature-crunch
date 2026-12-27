@@ -1,4 +1,5 @@
-# Peças da Laundry: bocas com a cartela do animador e a boca franzida de frente. Ver amplo_tracos.py e comum_b.py.
+# Laundry sprites. Profile mouths from the animator's chart and front-facing pursed lips. See
+# amplo_tracos.py and comum_b.py.
 from tracos.comum_b import *
 P = [(560.4, 376), (563, 374.8), (566.4, 375.4), (572, 377.4), (578, 377), (582.4, 374), (585, 371.6), (589.4, 372), (589.4, 376.4), (586, 380), (582.6, 384.4), (572, 385.4), (566.4, 384.6), (563.8, 382.4), (560.6, 379.6)]
 S = liso((563, 377.4), (567.6, 379.2), (573, 380), (578.6, 379.4), (583, 377.4), (586.6, 374.4))
@@ -13,7 +14,8 @@ D = {
  904: bocarra([(554, 371), (557, 371.6), (562, 372.5), (566, 374.4), (569.7, 377.8)], [(550.4, 376.5), (553, 377), (557, 377.4), (560, 377.7), (562.8, 377.8)], (557.3, 557), zig=[(567.6, 378.1), (566.2, 375.9), (565.2, 378.9), (563.8, 375.9)]),
  954: FRANZIDA, 965: FRANZIDA,
 }
-# Segunda volta (23/12): o «M» no canto da boca no lugar do nó, e o nariz aberto onde virou mancha preta.
+# 23 Dec follow-up. Replace the knot at the mouth corner with an M and reopen the nose
+# where it turned solid black.
 D |= {i: canto(e, q, h=2.6) for i, e, q in (
  (1142, (540.6, 379.6), (537.4, 379.1)), (1148, (469.6, 380.3), (466.5, 379.8)), (1151, (431.5, 379.7), (428.5, 379.2)), (1154, (393.6, 380.3), (390.5, 379.8)), (1157, (352.8, 380), (349.6, 379.3)),
  (1160, (314.8, 379.8), (311.5, 379.3)), (1163, (279.7, 379.9), (276.5, 379.3)), (1166, (245.9, 377), (242.6, 376.3)))}

@@ -1,12 +1,12 @@
-// Executa uma rotina do começo ao fim, de uma vez. Contas, variáveis e chamadas acontecem na hora;
-// vídeo, som, cursor e troca de cena saem como ordens, na sequência em que o roteiro as deu.
+// Run a routine to completion in one pass. Evaluate arithmetic, variables and calls immediately. Queue video,
+// sound, cursor and scene changes in script order.
 import { comandos } from './comandos.js'
 import { numero } from './estado.js'
 import { ErroDeRoteiro } from './roteiro.js'
 
 const FUNDO = 16, PASSOS = 100000
 
-/** O que uma rotina pede ao resto do motor. `fecha`: algo aqui tira o cursor do jogador. */
+/** Requests from a routine to the engine. `fecha` flags an operation that hides the cursor. */
 export const saidaNova = () => ({ ordens: [], fecha: false })
 
 const igual = (a, b) => {
@@ -38,7 +38,7 @@ function ler(j, quadro, operando) {
   return v
 }
 
-/** Roda a rotina e devolve o valor do Return, ou undefined. As ordens se juntam em `saida`. */
+/** Run the routine and return its Return value or undefined. Append orders to `saida` (output). */
 export function executar(j, dono, nome, argumentos = {}, saida = saidaNova(), fundo = 0) {
   const rotina = j.roteiro.rotina(dono, nome)
   if (!rotina) throw new Error(`rotina «${nome}» não existe em ${JSON.stringify(dono)}`)
@@ -48,8 +48,8 @@ export function executar(j, dono, nome, argumentos = {}, saida = saidaNova(), fu
   const quadro = { dono, variaveis: Object.fromEntries(rotina.locais.map(v => [v.nome, v.valor])) }
   for (const p of rotina.parametros) if (p.nome in argumentos) quadro.variaveis[p.nome] = argumentos[p.nome]
 
-  const blocos = []      // um por If aberto: { vale: o de fora executa, feito: um ramo já executou, aqui: este ramo executa }
-  const voltas = []      // índice de cada Repeat aberto
+  const blocos = []      // one per open If. vale means the parent runs, feito that a branch ran and aqui that this branch runs.
+  const voltas = []      // index of each open Repeat
   let passos = 0, i = 0
   const x = {
     j, dono, saida, comando: null,

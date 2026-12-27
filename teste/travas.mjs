@@ -1,7 +1,8 @@
-// As travas de 1996 que Pedro Lisboa descreve em github.com/phlisboa/creature-crunch-web, uma a uma, no nosso motor.
-//   node teste/travas.mjs        ~10 s; sai com 1 se o jogador ficar preso em alguma (LINGUA=en também)
-// Chefe (Foyer): na edição americana falta a pausa final do vídeo dos cachorros da caixa de areia. Piscina: pelo vaso, o
-// cursor volta com o Wesley ainda na água; e o salto do trampolim que vem do temporizador não esconde o cursor.
+// Test the 1996 softlocks described by Pedro Lisboa at github.com/phlisboa/creature-crunch-web one by one.
+//   node teste/travas.mjs    About 10 s. Exit 1 if the player gets stuck. Also supports LINGUA=en.
+// Foyer boss. The US edition lacks the final pause in the litter-box dogs video.
+// Pool. Entering via the toilet restores the cursor while Wesley is still in the water. The timer-triggered
+// diving board jump leaves the cursor visible.
 import { criarJogo } from '../motor/jogo.js'
 import { abrirPacote, json, PARTIDA_1996 } from './pacote.mjs'
 
@@ -22,7 +23,7 @@ const clica = (j, ator) => { livre(j); anda(j, 60); livre(j); const p = alvos(j)
 let falhas = 0
 const falha = texto => { falhas++; console.error(`TRAVA  ${texto}`) }
 
-// a partida até os pontos de que se precisa
+// replay to each required point
 const indice = quem => cliques.findIndex(c => c.quem === quem)
 const chefe = indice('Foyer/Wesley/RightClicked'), trampolim = indice('Pool/OL - Diving Board/Clicked'), saves = {}
 {
@@ -35,7 +36,8 @@ const chefe = indice('Foyer/Wesley/RightClicked'), trampolim = indice('Pool/OL -
   }
 }
 
-// 1. o chefe: cada item em primeiro e em último lugar, usado assim que o cursor volta, até os créditos
+// 1. For the boss, try each item first and last, using it as soon as the cursor returns.
+// Play through the credits.
 const itens = { CatFood: 'ItemCatFood', HairBall: 'ItemHairBall', BellBall: 'ItemBellBall', FakeMouse: 'ItemFakeMouse', DeadMouse: 'ItemDeadMouse', LitterBox: 'ItemLitterBox', Dish: 'ItemWaterDish', Plant: 'ItemPlant' }
 const nomes = Object.keys(itens), wesley = cliques[chefe]
 for (let k = 0; k < nomes.length; k++) {
@@ -50,7 +52,7 @@ for (let k = 0; k < nomes.length; k++) {
 }
 console.log(`chefe: ${nomes.length} ordens jogadas${falhas ? '' : ', todas até os créditos'}`)
 
-// 2. e 3. a piscina: cada alvo, em cada terceiro quadro em que o cursor está à vista com o Wesley ainda a caminho
+// 2 and 3. In Pool, try every target on every third visible-cursor frame while Wesley is still moving.
 function janela(nome, j, quadros) {
   let casos = 0
   for (let q = 0; q < quadros; q += 3, anda(j, 3)) {
@@ -67,7 +69,7 @@ function janela(nome, j, quadros) {
 {
   const j = abre(saves[trampolim])
   j.ponteiro(cliques[trampolim]); livre(j)
-  espera(j, () => !daCena(j).OnDivingBoard) // 15 s parado, e ele pula sozinho
+  espera(j, () => !daCena(j).OnDivingBoard) // after 15 s idle he jumps automatically
   janela('piscina, salto sozinho', j, 260)
 }
 {

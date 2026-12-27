@@ -1,13 +1,18 @@
-"""Junta a lateral num pacote de cena. Uso: py.sh lados_junta.py PRONTO PACOTE pasta …
-PACOTE/<pasta>/ tem g.bin, p.bin e arte.json. Três coisas mudam: largo-g/p.webp entram ao lado; a peça continuada (pecas.json) entra no fim do .bin e o registro dela muda;
-e, do lado em que a sala tem algo em primeiro plano (lados_sobra.ATRAS), todo desenho que passa da borda é aparado nela, porque a página o pintaria por cima.
-Falta marcar `largo` na cena do índice. O estado de antes fica em lados.json, então repetir não duplica nem apara duas vezes. Cena remontada pelo ampliador: apagar o lados.json dela antes."""
+"""Add the side panels to a scene package.
+  py.sh lados_junta.py READY PACKAGE folder …
+PACKAGE/<folder>/ contains g.bin, p.bin and arte.json. Add largo-g.webp and largo-p.webp, append extended
+sprites from pecas.json to the binary files and update their records.
+On sides with foreground objects (lados_sobra.ATRAS), clip crossing sprites at the edge so the browser
+cannot draw them over those objects.
+Set the scene's largo (wide) flag separately in the index. lados.json stores the original state so reruns
+cannot duplicate or trim twice. Remove that file first after rebuilding the scene with the upscaler."""
 import sys, os, io, json, shutil
 from PIL import Image
 from lados_sobra import ATRAS
 PALCO = dict(g=2880, p=1440)
 def apara(b, r, q, lados):
-    """(bytes, registro sem início) do desenho cortado na borda, ou None se não passa dela."""
+    """Return (bytes, record without starting offset) for a sprite clipped to the edge,
+    or None if it stays inside."""
     X, L = r[2], r[4]; a = max(-X, 0) if 'e' in lados else 0; z = min(PALCO[q] - X, L) if 'd' in lados else L
     if a == 0 and z == L: return None
     if z - a < 1: o = io.BytesIO(); Image.new('RGBA', (1, 1)).save(o, 'WEBP', lossless=True); return o.getvalue(), [0 if a else PALCO[q] - 1, r[3], 1, 1]

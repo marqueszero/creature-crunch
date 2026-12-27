@@ -1,5 +1,7 @@
-// Serve a página, o motor e o que o conversor pôs em dados/. Só esta máquina alcança.
-// Uso: node teste/servir.mjs [porta 8899]     ARTE=pasta da arte redesenhada, se não for dados/pacote-4k (sem ela, o jogo abre com a de 1996); CAPITULOS=pasta dos capítulos; PAIS=US faz de conta que a visita vem de lá
+// Serve the working tree on loopback for local testing.
+//   node teste/servir.mjs [port, default 8899]
+// Set ARTE to the redrawn art directory or nao to simulate missing art. CAPITULOS overrides the chapter
+// directory. PAIS=US simulates a US visitor.
 import { ARTE, CAPITULOS, PACOTE_LIDO } from '../conversor/pastas.mjs'
 import { createReadStream, statSync } from 'node:fs'
 import { createServer } from 'node:http'

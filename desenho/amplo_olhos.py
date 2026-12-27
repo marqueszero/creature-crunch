@@ -1,12 +1,14 @@
-"""Olhos do Wesley pequeno, riscados à mão (23/12/2026): branco creme limpo, pálpebra preta por cima, meia pupila cheia encostada nela, contorno embaixo e a bolsa quando 1996 a tem. Nada de cinza.
-Quem chama é o fim do `retoca` do amplo_mao.py, com risca_olhos(cena, desenho, u, o). Tudo em pontos de 1996, com 0,0 no canto do desenho que tem o olho.
-O mesmo rosto que o disco repete em outras salas (amplo_olhos_gemeos.py) leva o mesmo risco."""
+"""Hand-drawn eyes for small Wesley faces (23 Dec 2026). Use clean cream whites, a black lid touching a solid
+half pupil, a lower outline and the original under-eye bag where present. Avoid gray.
+At the end of retoca (retouch), amplo_mao.py calls risca_olhos(scene, drawing, u, o). Coordinates are 1996
+points from the corner of the drawing containing the eye.
+Reuse the same strokes for identical faces in other rooms (amplo_olhos_gemeos.py)."""
 import numpy as np
 from amplo_consertos import PELE, OLHO, elipse, forma, risca
 PRETO = (0, 0, 0)
 
 def solta(P, n=16):
-    """Curva macia que passa pelos pontos, a mesma do amplo_mao.py (aqui para não importar em roda)."""
+    """Smooth curve through the points as in amplo_mao.py. Define it locally to avoid a circular import."""
     P = np.array(P, float)
     if len(P) < 3: return P
     P = np.array([P[0], *P, P[-1]]); t = np.linspace(0, 1, n)[:, None]
@@ -15,22 +17,26 @@ def solta(P, n=16):
 def pinta(t, m, cor): t.u = t.u * (1 - m) + np.array([*(c / 255 for c in cor), 1], np.float32) * m
 
 def meia(x0, y0, x1, y1, h, p=.4, r=1.1, k=.5, ry=None):
-    """Meio olho pendurado na pálpebra, da ponta (x0, y0) à ponta (x1, y1): h = altura; k = onde é mais fundo (0 a 1); p = onde está a pupila, ao longo da pálpebra (None = sem); r = raio dela."""
+    """Half-eye hanging from the lid between (x0, y0) and (x1, y1). h gives height, k the deepest point (0–1),
+    p the pupil position along the lid (None to omit) and r its radius."""
     a = np.linspace(0, np.pi, 24); u = (1 - np.cos(a)) / 2; u = u ** (np.log(k) / np.log(.5)); d = np.array([x1 - x0, y1 - y0], float); n = np.array([-d[1], d[0]]) / np.hypot(*d)
     B = np.array([x0, y0]) + u[:, None] * d + (h * np.sin(a) ** .85)[:, None] * n
     return B, None if p is None else (x0 + p * d[0] + n[0] * .15, y0 + p * d[1] + n[1] * .15, r, ry or r * 1.05)
 
 def baixo(x0, y0, x1, y1, h, p=.5, r=.75, k=.5):
-    """Como `meia`, mas olhando para baixo: a pupila encosta no contorno de baixo."""
+    """Like meia (half-eye) looking down, with the pupil touching the lower outline."""
     B, _ = meia(x0, y0, x1, y1, h, None, k=k); d = np.array([x1 - x0, y1 - y0], float); n = np.array([-d[1], d[0]]) / np.hypot(*d); f = h - r * .85
     return B, (x0 + p * d[0] + n[0] * f, y0 + p * d[1] + n[1] * f, r, r * 1.15)
 
 def oval(x, y, rx, ry, g=0, t=.62): return elipse(x, y, rx, ry, g), t
 
 def rosto(*olhos, tr=(), pele=(), fora=(), cor=(), g=.7):
-    """pele, fora = formas a limpar (pele amarela; transparente). cor = [(forma, cor)].
-    olhos = [(beira, pupila)]: beira = curva de baixo do olho, da ponta de um lado à do outro; o olho fecha em linha reta, sob a pálpebra. pupila = (x, y, rx, ry), cortada pela beira, ou None. Olho inteiro (sem pálpebra): beira = elipse (x, y, rx, ry, giro).
-    tr = [(curva, grossura)], por cima de tudo: pálpebra, bolsa, nariz, contorno do rosto. ('reta', pontos) não arredonda."""
+    """Clear pele shapes to yellow skin and fora shapes to transparent. cor lists (shape, color) fills.
+    olhos lists (beira, pupila) pairs. beira traces the lower edge from tip to tip, closed by a straight
+    line under the lid. pupila is (x, y, rx, ry) clipped to the eye, or None. For a full eye without a lid
+    use an ellipse (x, y, rx, ry, rotation) for beira.
+    Draw tr (curve, width) pairs last for lids, bags, nose and face outline. Use ('reta',
+    points) for sharp corners."""
     def f(u, o):
         from amplo_mao import Tela
         t = Tela(u, (0, 0))
@@ -46,8 +52,11 @@ def rosto(*olhos, tr=(), pele=(), fora=(), cor=(), g=.7):
     return f
 
 def face(pal, base, *olhos, sil=(), lado=-1, nariz=None, bolsas=(), gp=.8, gs=.8, gb=.55, g=.7, mais=(), some=(), limpa=()):
-    """O rosto entre a pálpebra e a boca, de novo. pal = linha da pálpebra, da beira do rosto para dentro. sil = contorno do rosto, da pálpebra até a boca (vazio = de frente). base = por onde passa a área a limpar, do fim do contorno até a outra ponta da pálpebra, sem tocar na boca.
-    lado = -1: fora do rosto é à esquerda; 1: à direita. nariz = oval(…) ou (curva, grossura). mais = traços por cima; some = formas a mais que ficam transparentes; limpa = formas a mais na cor da pele."""
+    """Redraw between eyelid and mouth. pal traces the lid inward from the face edge. sil outlines the face
+    down to the mouth (empty for front views). base bounds the area to clear from there to the far end of
+    the lid, avoiding the mouth.
+    lado places the exterior on the left (−1) or right (1). nariz gives the nose as oval(…) or (curve,
+    width). mais adds strokes, some clears more shapes and limpa fills others with skin color."""
     pal, sil = [tuple(p) for p in pal], [tuple(p) for p in sil]; S = [tuple(p) for p in solta(sil)] if sil else []; fora = [*some]
     if S: fora.append([*S, *[(x + lado * 3.2, y + .2) for x, y in S[::-1]]])
     if S: fora[-1] = [p for p in fora[-1] if p[1] >= S[0][1] - .1]
@@ -55,7 +64,8 @@ def face(pal, base, *olhos, sil=(), lado=-1, nariz=None, bolsas=(), gp=.8, gs=.8
     return rosto(*olhos, pele=[[*S, *base, *T[::-1]], *limpa], fora=fora, g=g, tr=[*([(S, gs)] if S else []), *([nariz] if nariz else []), *[(b, gb) for b in bolsas], (pal, gp), *mais])
 
 def cheia(*E):
-    """Rosto maior, com o olho bom e a pupila riscada de cinza por dentro: a pupila volta a ser preta e cheia. E = elipses (x, y, rx, ry, giro) por dentro da pupila."""
+    """Fill gray scratches in otherwise intact pupils on larger faces with solid black. E lists interior
+    ellipses (x, y, rx, ry, rotation)."""
     def f(u, o):
         from amplo_mao import Tela
         t = Tela(u, (0, 0))
@@ -114,7 +124,8 @@ H2 = {
  143: rosto(meia(4.6, 21.7, 7.6, 21.8, 1.6, .4, .85), pele=[[(5, 22.5), (8.4, 21.9), (7.6, 25.4), (5.2, 25.4)]], fora=[[(3.2, 22.4), (4.5, 22.4), (5.1, 23.5), (4.8, 25.5), (3.2, 26)]], tr=[([(4.7, 22.2), (5.5, 23.4), (5.2, 24.6), (4.9, 25.9)], .75), ([(3.6, 21.5), (5, 21.7), (8, 21.8)], .75)]),
 }
 def claro(u, o):
-    """Narizinho que é peça à parte: o miolo, amarelo misturado com preto em 1996, saiu laranja; volta à cor da pele."""
+    """Restore skin color inside the separate small nose sprite. The original yellow
+    and black mix turned orange."""
     c = u[..., :3]; a = u[..., 3:]; k = np.clip((c[..., :1] / np.maximum(a, 1e-3) - .35) / .3, 0, 1) * (c[..., 2:] < .35) * (a > .3); u = u * (1 - k) + np.array([1, PELE[1] / 255, 0, 1], np.float32) * k; return u.astype(np.float32)
 H1.update({i: claro for i in (418, 435)}); H2.update({i: claro for i in (589, 590, 591, 592, 629, 630, 631)})
 _vira = rosto(((23.8, 27.7, 1.75, 1.85, 0), (24.6, 27, .95, .95)), ((29.3, 25.9, 1.35, 1.6, 10), (29.9, 25.4, .8, .85)))
@@ -204,7 +215,7 @@ BA = {      # Bathroom
  947: rosto(cor=[(elipse(15.8, 52.5, .7, .6), PRETO)]),
  1087: rosto(cor=[([(18, 11.4), (22.6, 11.4), (22.6, 12.6), (18, 12.6)], PRETO)]),
 }
-GA = {      # Game Room: a série 265 a 297 olha para o chão
+GA = {      # Game Room. Drawings 265–297 look down at the floor.
  265: rosto(baixo(38.4, 60.7, 44.3, 61.3, 2.4), baixo(47.3, 61.3, 53.7, 61.1, 2.7)),
  268: rosto(baixo(38.4, 60.9, 43.6, 61.1, 2.4), baixo(46.8, 61.2, 53.8, 61.1, 2.6)),
  270: rosto(baixo(36, 59.6, 42.2, 60.3, 2.2), baixo(46.3, 60.7, 52.7, 60.7, 2.4)),
@@ -279,7 +290,7 @@ C2 = {      # Bedroom 2 Closet
  547: rosto(meia(11.6, 61.6, 14.9, 63.3, 2.6, .5, .9, .5), meia(15.2, 63.5, 20.2, 65.2, 2.1, .4, 1)),
 }
 def _n(x, y, *olhos, pele=(), tr=(), g=.55):
-    """O rosto de meio dedo da Intro Lab Wide: nariz redondo na ponta em (x, y), com o contorno do rosto por cima e por baixo dele."""
+    """Tiny Intro Lab Wide face. Round nose tip at (x, y) with the face outline above and below it."""
     return rosto(*olhos, g=g, pele=[[(x - 2.2, y - .9), (x - 1.4, y - 1.4), (x + .6, y - 1.5), (x + .8, y), (x + .4, y + 1.4), (x - 1.5, y + 1.4), (x - 2.3, y + .9)], *pele], fora=[[(x + 1.1, y - 1.6), (x + 2.6, y - 1.6), (x + 2.6, y + 1.1), (x + 1.3, y + 1.1), (x + .9, y + .3)]], tr=[oval(x, y, 1.1, .8, 0, .6), ([(x + .7, y - 2), (x + .6, y - .9)], .7), ([(x + .6, y + .8), (x + 1.1, y + 1.6)], .7), *tr])
 IW = {      # Intro Lab Wide
  376: _n(9.7, 11.8, meia(3.4, 9.1, 6.9, 9.1, 1.6, .6, .75), meia(9, 9.1, 11.4, 9, 1.2, .5, .55, .5), tr=[([(1.6, 8.8), (4, 8.6), (8, 8.7), (12.4, 8.7)], 1)]),
@@ -287,16 +298,18 @@ IW = {      # Intro Lab Wide
  378: _n(9.7, 12.2, ((6, 9.9, 1.5, 2.6), (6.6, 9.2, .75, .85)), ((9.7, 9.1, .75, 1.35), (9.9, 8.8, .4, .5))),
  379: _n(10.6, 13.2, ((6.6, 10.5, 1.5, 2.8), (7.1, 10.1, .8, .95)), ((10.1, 9.7, 1, 1.6), (10.4, 9.7, .5, .65)), pele=[[(1.5, .5), (8.8, .6), (8.8, 3.6), (7.2, 3.9), (5.6, 4), (4, 3.6), (1.7, 3)]], tr=[([(2.2, 2.4), (4.2, 1.5), (7.6, 1.7)], .6), ([(5, 2.9), (6.2, 2.6), (7.4, 3.1)], .5)]),
 }
-O23 = {23: cheia((34, 25.5, 2.2, 1))}      # Outro Sc.23: dois pontos brancos dentro da pupila
+O23 = {23: cheia((34, 25.5, 2.2, 1))}      # Outro Sc.23. Two white dots inside the pupil.
 H1[22] = rosto(meia(10.8, 31, 15.4, 31.1, 2.1, .5, 1), meia(18.4, 31.1, 23.3, 30.5, 2.1, .5, 1), pele=[elipse(14.3, 28.9, 1.4, .7)])
 H1[118] = rosto(meia(5.9, 21.7, 9.2, 21.4, 1.7, .3, .7), g=.5)
-BA.update({i: claro for i in (254, 279)}); H3[97] = H1[22]; H2[141] = H3[235] = H1[118]      # a mesma peça de 1996, ponto a ponto
-# 23/12, 13:50: olho de qualquer tamanho. Pupila cortada, oca, verde ou só um fiapo; creme rasgado; risco solto.
+BA.update({i: claro for i in (254, 279)}); H3[97] = H1[22]; H2[141] = H3[235] = H1[118]      # pixel-identical 1996 sprite
+# 23 Dec, 13:50. Repair eyes of any size with clipped, hollow, green or threadlike pupils, torn
+# cream fills or stray strokes.
 def mais(D, N):
-    """Junta riscos novos a uma sala: onde já havia um, o novo vem por cima."""
+    """Add strokes to a room, drawing new ones over existing ones."""
     for i, f in N.items(): D[i] = f if i not in D else (lambda u, o, a=D[i], b=f: b(a(u, o), o))
 def negra(u, o):
-    """Pupila que saiu vinho, em desenho escolhido a olho: vira preta, na forma e no lugar de antes. As íris verdes ficam: são de 1996."""
+    """Restore black in hand-picked pupils that turned burgundy. Preserve their shape and position and keep the
+    original green irises."""
     from scipy import ndimage as nd
     a = u[..., 3]; c = u[..., :3] / np.maximum(a[..., None], 1e-3); r, g, b = c[..., 0], c[..., 1], c[..., 2]; creme = (np.abs(c - np.array(OLHO) / 255).max(-1) < .1) & (a > .9)
     v = np.clip((g - r - .02) / .05, 0, 1) * (g > b + .06) * (g < .72); w = np.clip((r - np.maximum(g, b) - .05) / .08, 0, 1) * (r < .5) * (g < .2); m = np.maximum(v, w) * (a > .9)
@@ -357,7 +370,7 @@ mais(GA, {
  1215: rosto(baixo(40.5, 69, 49.5, 68.7, 3.1, .6, 1), baixo(51.3, 68.6, 57.6, 67.3, 2.4, .55, .9)),
  973: rosto(baixo(30.5, 67.7, 39.5, 68.6, 3.1, .62, 1), cor=[([(45.8, 68.9), (52.8, 68.9), (50.9, 70.9), (49, 71.4), (47.2, 70.9)], OLHO), (elipse(48.8, 70.4, 1, .95), PRETO)], tr=[([(45.3, 68.8), (46.5, 70.8), (48.6, 71.7), (50.6, 71.2)], .6)]),
 })
-# passagens curtas (1 a 3 quadros) com o olho rasgado ou esverdeado
+# short runs of 1–3 frames with torn or greenish eyes
 mais(DR, {
  645: rosto(meia(22.4, 63.8, 29.8, 63.9, 2.8, .6, 1.15), meia(35.2, 63.7, 41.2, 62.3, 2.6, .4, 1.05), pele=[elipse(36.4, 66.6, 1.2, .8)]),
  863: rosto(cor=[([(15, 47.6), (17.6, 48.6), (18.2, 51), (16.8, 51.2), (15.2, 49.6)], OLHO), (elipse(16.6, 48.7, 1.05, 1.35, -25), PRETO)]),
@@ -385,17 +398,18 @@ mais(C2, {
 mais(H3, {107: rosto(meia(17.4, 43.6, 23, 43.2, 2.5, .5, 1.1), meia(26.4, 43, 30.4, 42.4, 2, .5, .85))})
 mais(B2, {986: rosto(meia(21.8, 68.4, 26.4, 68.6, 2.4, .5, 1.05))})
 def pisca(*olhos):
-    """Olho fechado numa piscada: a bola inteira na cor da pele, o contorno e a linha da pálpebra. olhos = [(x, y, rx, ry, giro, linha da pálpebra)]."""
+    """Closed eye during a blink. Fill the entire eye with skin color and draw the outline and lid. olhos lists
+    (x, y, rx, ry, rotation, lid line)."""
     volta = lambda *e: np.concatenate([elipse(*e), elipse(*e)[:2]])
     return rosto(pele=[elipse(x, y, a, b, g) for x, y, a, b, g, _ in olhos], tr=[t for x, y, a, b, g, L in olhos for t in ((volta(x, y, a, b, g), .72), (L, .95))])
-FO = {      # Foyer: a piscada da cabeça 873 (858 aberto; 859 e 860 fechando)
+FO = {      # Foyer. Blink on head 873 (858 open, 859 and 860 closing).
  859: pisca((5.9, 6.9, 3.6, 3.9, 0, [(2.4, 7.2), (4.4, 6.3), (6.8, 6.1), (9.4, 6.9)]), (16.2, 4.8, 3.1, 3.5, 0, [(13.2, 5.4), (14.8, 4.3), (16.9, 3.9), (19.2, 4.4)])),
  860: pisca((5.3, 6.7, 3.5, 3.9, 0, [(1.3, 7.8), (3.4, 7.3), (6, 7.3), (8.7, 7.9)]), (16, 4.5, 3.1, 3.4, 0, [(13, 5.9), (14.8, 5.2), (16.9, 4.9), (19, 5.2)])),
 }
 SALAS = {'Hall 1': H1, 'Hall 2': H2, 'Hall 3': H3, 'Ante Room': AN, 'Bedroom': BD, 'Bedroom 2': B2, 'Kitchen': KT, 'Laundry': LA, 'Pool': PO, 'Bathroom': BA, 'Game Room': GA, 'Trophy Room': TR, 'Dining Room': DR, 'Lab': LB, 'Bedroom 1 Closet': C1, 'Bedroom 2 Closet': C2, 'Intro Lab Wide': IW, 'Outro Sc.23': O23, 'Library': LI, 'Furnace': FU, 'Foyer': FO}
 FEITOS = {(c, i): f for c, d in SALAS.items() for i, f in d.items()}
 
-try: from amplo_olhos_gemeos import GEMEOS      # {(cena, desenho): (cena, desenho riscado, dx, dy)}
+try: from amplo_olhos_gemeos import GEMEOS      # Map (scene, drawing) to (scene, redrawn sprite, dx, dy).
 except ImportError: GEMEOS = {}
 
 def risca_olhos(c, i, u, o):
@@ -408,6 +422,6 @@ def risca_olhos(c, i, u, o):
     return _volta(f, u, o, dx, dy)
 
 def _volta(f, u, o, dx, dy):
-    """Risca f num quadro deslocado de (dx, dy) pontos e devolve só a parte do desenho."""
+    """Draw f in a frame offset by (dx, dy) points and return just the sprite region."""
     H, W = u.shape[:2]; a, b, c, d = max(0, -dy) * 4, max(0, dy) * 4, max(0, -dx) * 4, max(0, dx) * 4
     v = np.pad(u, ((a, 0), (c, 0), (0, 0)))[b:, d:]; w = f(v, o); r = u.copy(); r[b:, d:] = w[a:, c:]; return r.astype(np.float32)

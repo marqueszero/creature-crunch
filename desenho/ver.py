@@ -1,4 +1,5 @@
-# Olhar de perto: ver.py SAIDA.png cena:i[,x0,y0,x1,y1] …  → original | novo, ampliado
+# Inspect enlarged original and new crops side by side.
+#   ver.py OUTPUT.png scene:i[,x0,y0,x1,y1] …
 import sys,json,time; import os
 import numpy as np; from PIL import Image, ImageDraw; from recorta import desenho; import desenha, mede
 from multiprocessing import Pool

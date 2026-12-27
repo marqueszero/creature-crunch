@@ -1,6 +1,6 @@
-// Consulta ao roteiro convertido. «Dono» de uma rotina: { cena, ator, aventura }.
+// Query the converted script. A routine's scope is { cena, ator, aventura } (scene, actor, adventure).
 
-/** Erro com o lugar exato do roteiro: cena, rotina e índice do comando. */
+/** Report the exact script location with scene, routine and command index. */
 export class ErroDeRoteiro extends Error {
   constructor(texto, dono, rotina, indice) {
     super(`${dono.aventura ? 'aventura' : dono.cena}${dono.ator ? '/' + dono.ator : ''}/${rotina}, comando ${indice}: ${texto}`)
@@ -17,7 +17,7 @@ export function abrirRoteiro(dados) {
   return {
     dados, cena, ator,
     rotina: (dono, nome) => Object.hasOwn(rotinasDe(dono), nome) ? rotinasDe(dono)[nome] : null,
-    /** Quem de uma cena responde a uma fase: atores na ordem do disco, depois a cena. */
+    /** Phase handlers run in disc order for actors, then for the scene. */
     respondem: (nome, fase) => [
       ...(fase === 'PostLoad' ? [] : cena(nome).atores.filter(a => Object.hasOwn(a.rotinas, fase)).map(a => ({ cena: nome, ator: a.nome, aventura: false }))),
       ...(Object.hasOwn(cena(nome).rotinas, fase) ? [{ cena: nome, ator: null, aventura: false }] : []),

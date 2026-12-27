@@ -1,4 +1,4 @@
-/* As páginas de texto (/about e /sobre): o que os buscadores leem e quem chega por eles vê primeiro. */
+/* Text pages (/about and /sobre) for search engines and visitors arriving from search. */
 :root { --fundo: #0c0620; --roxo: #3b1d8f; --lima: #dcf22c; --laranja: #f4691e; --claro: #f3eeff; --suave: #cdbff5; color-scheme: dark }
 * { box-sizing: border-box }
 body { margin: 0; background: var(--fundo); color: var(--claro); font: 500 18px/1.6 ui-rounded, "SF Pro Rounded", system-ui, sans-serif }

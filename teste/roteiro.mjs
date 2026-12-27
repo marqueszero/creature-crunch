@@ -1,5 +1,5 @@
-// Confere o roteiro inteiro sem jogar: todo comando é conhecido, toda chamada entrega os parâmetros,
-// todo vídeo e som citado existe na mídia, e nenhum nome é ambíguo dentro da rotina.
+// Validate the whole script without playing. Check known commands, call arguments, media references and
+// unambiguous names within each routine.
 import { comandos } from '../motor/comandos.js'
 import { abrirPacote } from './pacote.mjs'
 

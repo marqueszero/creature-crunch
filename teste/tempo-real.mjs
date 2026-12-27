@@ -1,7 +1,8 @@
-// A partida de partida-1996.json na página, no relógio de verdade e com som, em trechos de 60 s ao mesmo tempo.
-// Mede o passo da imagem e compara o som que sai da página com a soma dos sons que o motor pediu.
-// Uso: node teste/tempo-real.mjs [endereço] [--juntos 6] [--segundos 60] [--so 3,27] [--fotos pasta]
-// CHROMIUM=caminho do chrome-headless-shell, se não for o do Playwright. A partida toda leva ~5 min.
+// Run partida-1996.json with real-time audio in parallel 60 s segments. Measure frame pacing and compare page
+// output to the sum of sounds requested by the engine.
+//   node teste/tempo-real.mjs [URL] [--juntos 6] [--segundos 60] [--so 3,27] [--fotos folder]
+// Set CHROMIUM to the chrome-headless-shell path to override Playwright's default. The
+// full run takes about 5 min.
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
@@ -14,7 +15,7 @@ const { values: op, positionals: [endereco = 'http://127.0.0.1:8899/'] } = parse
 const TRECHO = 24 * op.segundos, { semente, fim, cliques } = json(import.meta.dirname, PARTIDA_1996)
 if (op.fotos) mkdirSync(op.fotos, { recursive: true })
 
-// O estado no começo de cada trecho sai do motor sem tela.
+// Get each segment's starting state from the headless engine.
 const jogo = criarJogo({ ...abrirPacote(), semente }), trechos = []
 const atender = j => { for (let p; (p = j.pedido()) && p.tipo !== 'fim';) j.responder(p.tipo === 'salvar' ? true : p.botoes === 'ok' ? 'ok' : 'sim') }
 jogo.iniciar()
@@ -24,7 +25,7 @@ for (let q = 0, i = 0; q < fim; q = jogo.estado().quadros) {
   jogo.avancar(); atender(jogo)
 }
 
-// ---------- dentro da página ----------
+// ---------- in the page ----------
 async function preparar({ sv, cliques, ate, mudo }) {
   const g = window.jogo, { ctx, geral } = som, M = window.medida = { vozes: new Map(), blocos: [], epocas: [], saltos: 0, pior: 0, atraso: 0, passos: 0, tarde: [], fim: false }
   await ctx.suspend()
@@ -41,12 +42,12 @@ async function preparar({ sv, cliques, ate, mudo }) {
     }
   }
   g.avancar = () => {
-    if (M.fim) return void avancar() // segue andando: parar aqui prenderia o laço da página
+    if (M.fim) return void avancar() // keep advancing to avoid blocking the page loop
     while (fila[0]?.quadro === g.estado().quadros) { g.ponteiro(fila.shift()); atender() }
     const a = performance.now(); avancar(); M.motor = (M.motor ?? 0) + performance.now() - a; atender(); anotar()
     if (g.estado().quadros >= ate || g.fim()) { M.fim = true; M.fimMs = g.tempoMs(); ctx.suspend() }
   }
-  // Captura: esquerda, direita e o relógio da placa no terceiro canal, para saber a hora exata de cada amostra.
+  // Capture left and right audio plus the audio device clock on a third channel to timestamp every sample.
   const sp = ctx.createScriptProcessor(8192, 3, 1), junta = ctx.createChannelMerger(3), separa = ctx.createChannelSplitter(2), hora = ctx.createConstantSource()
   if (!mudo) { geral.channelCount = 2; geral.channelCountMode = 'explicit'; geral.connect(separa)
   separa.connect(junta, 0, 0); separa.connect(junta, 1, 1); hora.connect(junta, 0, 2); junta.connect(sp); sp.connect(ctx.destination) }
@@ -92,7 +93,8 @@ async function comparar() {
   }
   const e = await off.startRendering(), J = Math.round(taxa * 0.05), ruins = []
   let somaE = 0, somaD = 0, pico = 0
-  // Só os graves (média de 24 amostras): começar a meia amostra de distância muda os agudos e não se ouve.
+  // Compare low frequencies via 24-sample averages. A half-sample start offset changes
+  // high frequencies inaudibly.
   const cheio = [0, 1].map(c => { const y = new Float32Array(N); B.forEach((b, i) => y.set(b[c], onde[i])); return y })
   for (const y of cheio) for (const v of y) if (Math.abs(v) > pico) pico = Math.abs(v)
   const grave = x => { const y = new Float32Array(N); let s = 0; for (let i = 0; i < N; i++) { s += x[i] - (i >= 24 ? x[i - 24] : 0); y[i] = s / 24 } return y }
@@ -110,7 +112,7 @@ async function comparar() {
 
 async function medir(t) {
   const t0 = Date.now(), diz = f => op.fala && console.log(`  ${t.n} ${((Date.now() - t0) / 1000).toFixed(1)} s ${f}`)
-  const n = await abrir(`${endereco}?depurar&semente=${semente}`, { largura: 640, altura: 480 }) // janela pequena: sem placa de vídeo, a grande não passa de 20 quadros/s
+  const n = await abrir(`${endereco}?depurar&semente=${semente}`, { largura: 640, altura: 480 }) // use a small window. Without a GPU the large one peaked at 20 fps.
   try {
     await n.jogar()
     diz('página aberta'); await n.js(`(${preparar})(${JSON.stringify({ ...t, mudo: op.mudo })})`); diz('começou')
@@ -120,7 +122,7 @@ async function medir(t) {
     if (op.fotos) await n.foto(join(op.fotos, `tempo-real-${String(t.n).padStart(2, '0')}.png`))
     const r = await n.js(`(${comparar})()`), cena = await n.js('jogo.cenas().atual')
     if (op.mudo) return console.log(t.n, JSON.stringify(r))
-    // Um corte de som cai até 2 janelas fora da conta; mais que isso em seguida é som errado.
+    // An audio cut may shift by up to 2 windows. Longer consecutive mismatches indicate incorrect audio.
     let seguidas = 0, pior = 0, ultimo = -9; for (const [q] of r.ruins) { seguidas = q - ultimo <= 2 ? seguidas + 1 : 1; ultimo = q; pior = Math.max(pior, seguidas) }
     const queixas = n.console.filter(l => /^(error|exceção|warning)/.test(l))
     const certo = !queixas.length && !r.travou && !r.relogio.length && !r.faltou && !r.buracos && pior <= 3 && r.pior < 100

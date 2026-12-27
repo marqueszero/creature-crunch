@@ -1,12 +1,12 @@
-// Lê os 10 cursores originais do PIXRUN.EXE (só dados) e grava pacote/cursores.json, com PNG embutido.
-// Uso: node conversor/cursores.mjs [pasta ISO-Extracted] [pacote]
+// Extract the 10 original cursors from PIXRUN.EXE as data only. Write embedded PNGs to pacote/cursores.json.
+//   node conversor/cursores.mjs [ISO-Extracted directory] [package directory]
 import { DISCO as PASTA_DO_DISCO, PACOTE as PASTA_DO_PACOTE } from './pastas.mjs'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { deflateSync, crc32 } from 'node:zlib'
 
 const DISCO = process.argv[2] ?? PASTA_DO_DISCO
 const PACOTE = process.argv[3] ?? PASTA_DO_PACOTE
-const GRUPOS = [132, 131, 136, 137, 135, 140, 139, 141, 142, 138] // ordem das constantes do sistema
+const GRUPOS = [132, 131, 136, 137, 135, 140, 139, 141, 142, 138] // in system constant order
 
 const exe = readFileSync(`${DISCO}/PIXCEL/PIXRUN.EXE`)
 const u16 = p => exe.readUInt16LE(p), u32 = p => exe.readUInt32LE(p)

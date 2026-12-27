@@ -1,10 +1,12 @@
-// Outra língua para o mesmo jogo: lê o disco dessa edição e grava só o que muda em relação ao daqui.
+// Read another language edition and write only the differences from the base disc.
 //
-//   node conversor/idioma.mjs [--disco <ADVENTURE[CRUNCH] da outra edição>] [--lingua en] [--so dados | --confere]
+//   node conversor/idioma.mjs [--disco <ADVENTURE[CRUNCH]>] [--lingua en] [--so dados | --confere]
 //
-// --confere não grava: diz se cada clipe do pacote é o do disco, pela soma que todo FLAC guarda do som original.
-// Imagens, máscaras e regras são sempre as do disco daqui, que é o mais novo e já traz consertos dos autores.
-// Saem `idiomas/<lingua>.json` e os clipes diferentes, em `som/<lingua>/` ao lado dos daqui (contrato em docs/pt/DESENHO.md).
+// --confere checks each packaged clip against the disc using the original audio checksum stored
+// in FLAC. It writes nothing.
+// Keep the newer base disc's images, masks and rules, including fixes by the original developers.
+// Write `idiomas/<lingua>.json` and put changed clips in `som/<lingua>/` alongside the
+// originals. See docs/DESIGN.md.
 import { pastaDaAventura, DISCO, DISCO_EN, PACOTE } from './pastas.mjs'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import { createHash } from 'node:crypto'
@@ -27,7 +29,7 @@ const maiusculas = s => s.normalize('NFC').toUpperCase(), json = v => JSON.strin
 const ler = (disco, ...partes) => readFileSync(join(disco, ...partes))
 const impressao = ({ taxa, pcm }) => `${taxa}:` + createHash('sha1').update(pcm).digest('hex')
 
-/** Posição no outro disco de cada clipe daqui, pelo nome que os autores deram: a ordem da lista muda entre edições. */
+/** Match clips by their original names. The list order differs between editions. */
 function ordemPorNome(daqui, deles, onde) {
   const a = daqui.map(maiusculas), b = deles.map(maiusculas)
   if (json([...a].sort()) !== json([...b].sort())) throw new Error(`${onde}: os nomes dos sons não são os mesmos`)
@@ -37,7 +39,7 @@ function ordemPorNome(daqui, deles, onde) {
 }
 
 const conta = { clipes: 0, iguais: 0, diferentes: 0, foraDeOrdem: [], rotinas: [] }, gravarSons = []
-/** Clipes de um arquivo na outra língua, na ordem daqui; null se nenhum muda. */
+/** Clips from one file in the other language, in base order. Return null if none changed. */
 function sonsNaOutra(raiz, clipes, pcms, dados, ordem, onde) {
   const deles = []
   sonsDe(dados, 'x', {}, deles, new Set())
@@ -56,7 +58,7 @@ function sonsNaOutra(raiz, clipes, pcms, dados, ordem, onde) {
   return muda ? saida : null
 }
 
-// O roteiro de lá, pelo mesmo conversor.
+// Run the same converter on the other script.
 const temp = mkdtempSync(join(tmpdir(), 'crunch-idioma-'))
 execFileSync(process.execPath, [join(import.meta.dirname, 'roteiro.mjs'), '--disco', op.disco, '--pacote', temp], { stdio: ['ignore', 'ignore', 'inherit'] })
 const la = JSON.parse(readFileSync(join(temp, 'roteiro.json'), 'utf8')), aqui = JSON.parse(readFileSync(join(op.pacote, 'roteiro.json'), 'utf8'))
@@ -72,7 +74,8 @@ const nomesGlobais = d => leitor.lerAventura(ler(d, 'CRUNCH.ADVENTURE.AUTHOR'), 
   if (novos) saida.global.CRUNCH = novos
 }
 
-// Comandos que tocam som, já com os clipes na ordem daqui: se ainda assim diferem, a rotina de lá é que combina com a fala de lá.
+// Compare sound commands after reordering the clips. Any remaining differences call for the routine
+// timed to the new dialogue.
 const toca = (rotina, troca) => rotina.comandos.filter(c => /^PlayAudio/.test(c.c) && !c.desligado).map(c => {
   const { AutoUnload, ...args } = structuredClone(c.args)
   return json([c.c, c.para, troca(args)])
@@ -89,7 +92,7 @@ for (const nome of Object.keys(aqui.cenas)) {
     if (!clipes.length) continue
     const deLa = arquivos.get(`${arquivo}.AUDIO.AUTHOR`)
     if (!deLa) throw new Error(`${onde}: não existe no outro disco`)
-    // Som sem dono no roteiro é sobra dos autores: ninguém o toca.
+    // Unreferenced sounds are leftovers. The script never plays them.
     if (!nA.has(arquivo)) { conta.semDono = [...(conta.semDono ?? []), onde]; continue }
     const ordem = ordemPorNome(nA.get(arquivo).map(s => s.nome ?? s), nB.get(arquivo).map(s => s.nome ?? s), onde)
     ordens[arquivo] = ordem
@@ -116,7 +119,7 @@ for (const nome of Object.keys(aqui.cenas)) {
 if (op.confere) {
   const errados = gravarSons.filter(([arquivo, { taxa, pcm }]) => {
     if (!existsSync(arquivo)) return true
-    const b = readFileSync(arquivo), amostras = Number(b.readBigUInt64BE(18) & 0xfffffffffn) // STREAMINFO: taxa em 20 bits, total em 36, MD5 em seguida
+    const b = readFileSync(arquivo), amostras = Number(b.readBigUInt64BE(18) & 0xfffffffffn) // STREAMINFO stores the rate in 20 bits and the total in 36, followed by MD5
     return b.toString('latin1', 0, 4) !== 'fLaC' || b.readUIntBE(18, 3) >> 4 !== taxa || amostras !== pcm.length / 2 || !b.subarray(26, 42).equals(createHash('md5').update(pcm).digest())
   })
   const mesmo = readFileSync(join(op.pacote, 'idiomas', `${op.lingua}.json`), 'utf8') === json(saida) + '\n'
@@ -131,5 +134,5 @@ if (op.so !== 'dados') {
   for (const [destino, som] of gravarSons) { if (!existsSync(dirname(destino))) mkdirSync(dirname(destino), { recursive: true }); await fila(() => flac(destino, som)) }
   await Promise.all(todas)
 }
-gravar(join(op.pacote, 'idiomas', `${op.lingua}.json`), json(saida) + '\n') // por último: quem lê o json acha os sons
+gravar(join(op.pacote, 'idiomas', `${op.lingua}.json`), json(saida) + '\n') // write last so all audio is in place when the JSON becomes visible
 console.log(json(conta).replaceAll(',"', ',\n "'))

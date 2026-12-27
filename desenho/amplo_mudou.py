@@ -1,4 +1,6 @@
-"""O que mudou de um pacote para outro da mesma cena: 1996 | antes | agora, em volta de cada mancha que mudou, da maior para a menor, sem repetir. Uso: [CC_JUNTOS=3] amplo_mudou.py ANTES DEPOIS CENA SAIDA.jpg [quantas=60]"""
+"""Compare packages for one scene. Show 1996, previous and current crops around each changed patch, largest
+first without duplicates.
+  [CC_JUNTOS=3] amplo_mudou.py BEFORE AFTER SCENE OUTPUT.jpg [count=60]"""
 import sys, os, json, multiprocessing as mp
 import numpy as np
 from PIL import Image, ImageDraw
@@ -9,7 +11,7 @@ from pacote4k import peca
 from recorta import MIDIA
 _, ANT, DEP, C, SAI, *R = [*sys.argv, *[''] * 5][:6]
 def iguais():
-    """Desenhos com os mesmos bytes e o mesmo lugar nos dois pacotes: não há o que comparar."""
+    """Skip drawings with identical bytes and positions in both packages."""
     r = []
     for p in (ANT, DEP): d = p if os.path.exists(p + '/arte.json') else f"{p}/{MIDIA['cenas'][C]['pasta']}"; r.append((json.load(open(d + '/arte.json'))['g'], open(d + '/g.bin', 'rb').read()))
     (G, g), (H, h) = r; return {i for i, (a, b) in enumerate(zip(G, H)) if a is None and b is None or a and b and a[1:] == b[1:] and g[a[0]:a[0] + a[1]] == h[b[0]:b[0] + b[1]]}

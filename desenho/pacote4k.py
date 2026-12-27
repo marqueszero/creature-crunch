@@ -1,9 +1,12 @@
-"""Monta a arte nova de cenas inteiras, na mesma ordem de desenhos do midia.json.
-Uso: pacote4k.py SAIDA [--parte K/N] [--so N_DESENHOS] [cena …]
-Sai, por cena:  SAIDA/<pasta>/g.bin e p.bin   desenhos em WebP, um atrás do outro (g = 4,5 vezes, p = 2,25 vezes)
-                SAIDA/<pasta>/arte.json       { g: [[início, bytes, X, Y, L, A] | null, …], p: […] }  X, Y = canto no palco novo, em pixel inteiro
-                SAIDA/<pasta>/relatorio.jsonl um desenho por linha: caminho usado e o que o verificador viu
-4,5 não é inteiro: a sobra do lugar (fase) entra na pintura, e por isso o mesmo desenho em casa par e ímpar são dois arquivos."""
+"""Build full scenes in midia.json drawing order.
+  pacote4k.py OUTPUT [--parte K/N] [--so COUNT] [scene …]
+Each OUTPUT/<folder>/ contains g.bin and p.bin with concatenated WebP drawings at
+4.5× and 2.25× respectively.
+arte.json stores { g: [[offset, bytes, X, Y, width, height] | null, …], p: […] }. X and Y are integer pixel
+coordinates on the new stage.
+relatorio.jsonl records the rendering method and check results per drawing.
+At fractional scale 4.5× the remaining offset (fase) affects rasterization. Store separate files
+for even and odd positions."""
 import sys, os, json, time, io
 import numpy as np
 from PIL import Image
@@ -15,7 +18,8 @@ import desenha, mede, pintura, lab_frente
 ESC = dict(g=4.5, p=2.25)
 
 def peca(c, i):
-    """O desenho do disco com a borda acertada e, no laboratório, continuado pela lateral: (im, x, y). Clique e máscara seguem os de 1996."""
+    """Return the edge-corrected disc sprite and position (im, x, y), including lab extensions. Keep the
+    original hit area and mask."""
     im, x, y = desenho(c, i); im = np.array(im)
     return (lab_frente.estende(i, im, x, y) if c == 'Lab' else None) or (acerta(im, x), x, y)
 
@@ -26,16 +30,19 @@ def fecha(o, pintado):
     else: im.save(b, 'WEBP', lossless=True, quality=40, method=3)
     return b.getvalue()
 
-# Escolhido no olho, por trecho inteiro para o estilo não mudar no meio da animação: redemoinho do Wesley, e o Brian de longe, que em curva fecha a cara.
+# Select whole sequences by eye to keep the style consistent. Use for Wesley's whirlwind and distant Brian,
+# whose face fills in when traced.
 PINTADOS = {'Laundry': range(1072, 1100), 'Pool': range(1150, 1155), 'Intro Sc.A': range(6, 36)}
 
 def caminho(cena, i, im):
-    """curva: quase tudo (19.980 de 20 mil). macio: mancha esfumada (nuvem, rastro). pintura: riscos embolados demais para traço (redemoinho)."""
+    """curva (curves) handles 19,980 of 20,000. Use macio (soft) for clouds and trails and pintura (paint) for
+    tangled strokes such as the whirlwind."""
     if (im[..., 3] > 0).sum() > 250 and desenha.macio(im) >= .12: return 'macio'
     return 'pintura' if i in PINTADOS.get(cena, ()) or (im[..., 3] > 250).sum() > 5000 and desenha.chapado(im) < .16 else 'curva'
 
 def devolve(im, m, f, faz):
-    """Risco quase da cor do fundo (galho no arbusto) não dá curva: ali, e só ali, entra a pintura de 1996 suavizada."""
+    """For strokes too close to the background color to trace (branch in a bush), blend in smoothed
+    original paint only there."""
     h, w = m.shape; M = ndi.gaussian_filter(((f <= 45) & ndi.binary_dilation(m, np.ones((3, 3)), iterations=3)).astype(np.float32), .7)
     yy, xx = np.nonzero(M > .01); y0, y1, x0, x1 = max(yy.min() - 1, 0), min(yy.max() + 2, h), max(xx.min() - 1, 0), min(xx.max() + 2, w); C = [ndi.spline_filter(im[..., k].astype(np.float32), 3) for k in range(3)]
     def novo(e, fase):
@@ -57,18 +64,18 @@ def um(a):
             r.update(buracos=mede.interrompidas(im, o, d)[:12], **mede.pecas(im, o, d))
         else: base = pintura.sobe(im, k == 'macio'); faz = lambda e, f: pintura.no_lugar(base, h, w, e, f); o = faz(4.5, (0., 0.))
         m = mede.fidelidade(im, o); r.update(media=round(m['media'], 4), muito=round(m['muito'], 4), errados=mede.errados(im, o)[:8], chapado=round(desenha.chapado(im), 3))
-        for q, X, Y in lugares:                             # q = escala; X, Y = um lugar com essa fase
+        for q, X, Y in lugares:                             # q is the scale. X and Y give a position with this fractional offset.
             saem.append(((q, i, X, Y), fecha(faz(ESC[q], (Y, X)), k != 'curva')))
     except Exception:
         import traceback; r['erro'] = traceback.format_exc()[-600:]
     r['cpu'] = round(time.process_time() - t, 2); return r, saem
 
 def cena(c, sai, p, so=0, refaz=None):
-    """refaz: números de desenho a pintar de novo; os outros saem do pacote que já está em `sai`."""
+    """refaz lists drawings to repaint. Read the others from the existing package in sai (output)."""
     m = MIDIA['cenas'][c]; D = m['desenhos'][:so or None]; pasta = f"{sai}/{m['pasta']}"; os.makedirs(pasta, exist_ok=True)
     primeiro = {}; tam = {}; pede = {}; onde = []
     for i, d in enumerate(D):
-        x, y, w, h = d[5], d[6], d[3], d[4]                 # borda do palco e laboratório: o mesmo desenho em outro lugar não é a mesma peça
+        x, y, w, h = d[5], d[6], d[3], d[4]                 # at the stage edge and in the lab, sprite identity depends on position
         if c == 'Lab' and (i in (487, 509, 510, 511) or 439 <= i <= 443): z, x, y = peca(c, i); h, w = z.shape[:2]
         k = primeiro.setdefault((*d[:5], x if x <= 0 else 1), i); v = []; tam[k] = w, h
         for q, e in ESC.items():
@@ -96,12 +103,12 @@ def cena(c, sai, p, so=0, refaz=None):
         os.replace(f'{pasta}/{q}.bin.novo', f'{pasta}/{q}.bin')
     with open(f'{pasta}/relatorio.jsonl', 'w') as f:
         for r in sorted(R, key=lambda r: r['desenho']): f.write(json.dumps(r) + '\n')
-    json.dump(arte, open(f'{pasta}/arte.json', 'w'), separators=(',', ':'))  # por último: cena com arte.json está inteira
+    json.dump(arte, open(f'{pasta}/arte.json', 'w'), separators=(',', ':'))  # write arte.json last to mark a complete scene
     return len(L), sum('erro' in r for r in R), sum(r.get('cpu', 0) for r in R), {q: os.path.getsize(f'{pasta}/{q}.bin') for q in ESC}
 
 if __name__ == '__main__':
     sai, *a = sys.argv[1:]; so = 0; parte = (0, 1)
-    if '--refaz' in a:                                      # {cena: [desenhos]}, no pacote que já está em SAIDA
+    if '--refaz' in a:                                      # map scenes to drawings in the existing output package
         k = a.index('--refaz'); Q = json.load(open(a[k + 1]))
         with Pool(int(os.environ.get('CC_JUNTOS', 6))) as p:
             for c, L in Q.items():
@@ -111,7 +118,7 @@ if __name__ == '__main__':
     if '--parte' in a: k = a.index('--parte'); parte = tuple(int(z) for z in a[k + 1].split('/')); del a[k:k + 2]
     peso = lambda c: sum(d[3] * d[4] for d in MIDIA['cenas'][c]['desenhos'])
     L = a or sorted(MIDIA['cenas'], key=peso, reverse=True)
-    if not a:                                               # reparte por peso: cada cena vai à parte mais leve
+    if not a:                                               # balance workloads by assigning each scene to the lightest partition
         q = [0] * parte[1]; minhas = []
         for c in L:
             j = q.index(min(q)); q[j] += peso(c)

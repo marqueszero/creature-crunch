@@ -1,5 +1,7 @@
-"""Quão seca é a borda e quanto grão há, no miolo e nas laterais (só pista; a prova é olhar em 4K). Uso: lados_seco.py PASTA_1X [pasta …]
-seco = mediana, nas bordas fortes, de quanto do degrau cabe em 1 ponto (1 é seca). grão = desvio miúdo onde não há borda."""
+"""Compare edge sharpness and grain in the center and sides. Confirm visually at 4K.
+  lados_seco.py PASTA_1X [folder …]
+seco is the median fraction of a strong transition covered in 1 point (1 means sharp). Grain measures fine
+variation away from edges."""
 import sys, glob, os
 import numpy as np
 from PIL import Image

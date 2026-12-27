@@ -1,5 +1,5 @@
-// Quem ocupa a memória: o que a página abriu (sons, imagens, arquivos) e o que o macOS conta em cada processo do navegador, por tipo.
-// Uso: node teste/memoria.mjs [endereço] [--motor webkit|chromium] [--vezes 2] [--segundos 12] [--tela 1728x1000@2]
+// Compare resources opened by the page (audio, images, files) with macOS memory by type and browser process.
+//   node teste/memoria.mjs [URL] [--motor webkit|chromium] [--vezes 2] [--segundos 12] [--tela 1728x1000@2]
 import { execFileSync } from 'node:child_process'
 import { parseArgs } from 'node:util'
 import { json, PARTIDA_1996 } from './pacote.mjs'

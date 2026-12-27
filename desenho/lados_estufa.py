@@ -1,33 +1,36 @@
-"""Game Room: o banco do primeiro plano e o fliperama WIG ATTACK, inteiros, no molde do DEAD GUY da mesma sala. Greenhouse Closeup: folhagem de cor chapada com contorno de pincel. As folhas que a borda corta acabam, e outras seguem atrás; a flor, o cipó e a palma do primeiro plano (#48) também."""
+"""Game Room. Complete the foreground stool and WIG ATTACK arcade cabinet using DEAD GUY in the same room as a
+model. Greenhouse Closeup. Finish clipped leaves with flat fills and brush outlines, adding foliage behind
+them. Extend the flower, vine and foreground palm (#48) too."""
 import numpy as np
 from lados_base import *
 from lados_mato import cola, enxerta, _j, lado_todo
 from lados_plantas import Folha, casa
 def _folha(l): return Folha(-107, 2, 480) if l == "e" else Folha(638, 747, 480)
 def folhagem(s, L, cor):
-    """Um tufo: L = trechos de beira, cada um uma folha [(x, y)…]; a cor fecha até o chão e o contorno engrossa no meio de cada folha."""
+    """For one tuft, L gives edge segments, each a leaf of [(x, y)…] points. Fill down to the ground and
+    thicken the outline midway along each leaf."""
     P = [curva(q) for q in L]; p = np.vstack(P); s.pinta([np.vstack([p, [[p[-1][0], 490], [p[0][0], 490]]])], s.campo(cor, .8, .4), .35)
     for q in L: s.traco(q, 3.2, (6, 8, 5), .45, .35)
 def greenhouse_closeup(s):
     mata, relva = s.cor(300, 200, 5), s.cor(300, 440, 5)
     for l in 'ed': s.pinta([lado_todo(s, l)], s.tecido(l, 0, 480, alc=100, P=24, O=9, liso=14, semente=2, alcance_y=70, sem=[[(-5, 80), (160, 80), (160, 480), (-5, 480)], [(112, -5), (160, -5), (160, 200), (112, 200)], [(478, 100), (642, 100), (642, 480), (478, 480)], [(478, -5), (484, -5), (484, 100), (478, 100)]]), 0)
-    # esquerda: a folha grande acaba em ponta; embaixo, outras duas
+    # left. Finish the large leaf in a point and add two below.
     q = [(3, 90.6), (-18, 95), (-40, 104), (-58, 117)], [(-58, 117), (-32, 124.6), (-13, 136.4), (3, 154.6)]; s.pinta([np.vstack([curva(c) for c in q])], s.campo(mata, .8, .4), .35); [s.traco(c, 3.4, (6, 8, 5), .5, .35) for c in q]
     folhagem(s, [[(-116, 236), (-98, 244), (-86, 258), (-80, 276)], [(-80, 276), (-74, 250), (-60, 228), (-40, 214)], [(-40, 214), (-38, 240), (-30, 262), (-18, 281)], [(-18, 281), (-8, 274), (3, 268)]], mata)
     folhagem(s, [[(-116, 420), (-104, 425), (-94, 436)], [(-94, 436), (-92, 412), (-82, 394), (-64, 382)], [(-64, 382), (-66, 404), (-58, 424), (-44, 441)], [(-44, 441), (-34, 430), (-22, 423), (-8, 421)], [(-8, 421), (-20, 430), (-24, 444)], [(-24, 444), (-12, 441), (3, 440.4)]], relva)
-    # direita
+    # right
     folhagem(s, [[(637, 171.4), (654, 182), (668, 198), (676, 220)], [(676, 220), (684, 190), (698, 166), (722, 148)], [(722, 148), (722, 180), (716, 208), (704, 232)], [(704, 232), (722, 222), (738, 218), (756, 220)]], mata)
     folhagem(s, [[(637, 415.2), (652, 418), (666, 426), (676, 440)], [(676, 440), (678, 416), (690, 398), (712, 386)], [(712, 386), (708, 404), (710, 420), (718, 434)], [(718, 434), (728, 422), (740, 415), (756, 414)]], relva)
     cola(s, 'e', 0, 88, some=30, alto=6); cola(s, 'd', 0, 165, some=30, alto=6)
 def primeiro_plano(im, x, y):
     k = (0, 0, 0, 255); f = _folha('e'); q = [(3, 71), (-6, 82), (-15, 94), (-6, 90), (3, 85.6)]; f.cor(curva(q[:3]).tolist() + curva(q[2:]).tolist(), (219, 134, 97, 255), True); f.traco(q[:3], 3); f.traco(q[2:], 2.6); im = im.copy(); o, X, Y = _j('e', im, x, y, f)
     f = _folha('d'); cipo, palma = (177, 198, 175, 255), (109, 132, 106, 255)
-    # o cipó: sobe para fora da tela, recebe os dois galhos das flores, e embaixo entra atrás da palma
+    # run the vine off the top, join both flower stems and tuck the bottom behind the palm
     for q, r in (([(637, 1), (654, 4), (674, 12), (694, 28)], [(690, 44), (672, 24), (654, 14), (637, 9.6)]), ([(637, 63.6), (654, 66), (672, 74), (686, 86)], [(676, 98), (664, 82), (652, 74), (637, 71)])): f.cor(curva(q).tolist() + curva(r).tolist(), cipo, True); f.traco(q, 2.2); f.traco(r, 2.2)
     a, b = [(637, 165), (650, 142), (668, 108), (684, 66), (694, 24), (698, -6)], [(728, -6), (722, 40), (708, 88), (688, 132), (662, 166), (637, 193)]; f.cor(curva(a).tolist() + curva(b).tolist(), cipo, True); f.traco(a, 3); f.traco(b, 3.4); f.cor([(660, 4), (694, 30), (690, 40), (664, 18)], cipo, True); f.cor([(664, 73), (684, 84), (680, 96), (662, 80)], cipo, True)
     a, b = [(637, 252), (652, 274), (670, 294), (690, 316), (697, 334), (696, 350)], [(676, 356), (668, 342), (656, 326), (637, 304.6)]; f.cor(curva(a).tolist() + curva(b).tolist(), cipo, True); f.traco(a, 3); f.traco(b, 3)
     f.traco([(686, 306), (704, 300), (718, 308), (716, 322), (702, 324), (698, 314), (706, 311)], 2)
-    # a palma: as folhas do outro lado, menores e noutra ordem
+    # use smaller leaves in a different order on the far side of the palm
     F = [[(637, 343.6), (650, 353), (659, 366)], [(659, 366), (672, 344), (692, 330), (716, 324)], [(716, 324), (708, 346), (696, 364), (680, 380)], [(680, 380), (704, 374), (728, 380), (744, 394)], [(744, 394), (720, 400), (700, 402), (684, 400)], [(684, 400), (706, 412), (722, 432), (728, 462)], [(728, 462), (706, 452), (686, 442), (668, 432)], [(668, 432), (680, 452), (686, 470), (686, 490)]]
     f.cor(np.vstack([curva(q) for q in F] + [[(637, 490)]]), palma, True); [f.traco(q, 2.8) for q in F]
     for q in ([(637, 375), (642, 384)], [(637, 398), (650, 404)], [(637, 404.6), (656, 408), (676, 412), (698, 424)], [(664, 392), (686, 376), (700, 350)], [(668, 398), (700, 390), (724, 390)]): f.traco(q, 1.4)

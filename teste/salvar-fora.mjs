@@ -1,5 +1,6 @@
-// No site público, salvar fica no navegador da pessoa: joga, salva sozinho, recarrega, «Continuar» volta ao mesmo ponto, e nada é pedido em /saves.
-// Uso: node teste/salvar-fora.mjs [endereço]
+// On the public site, saves stay in the browser. Play, autosave, reload and use Continue to resume at the
+// same point. Expect no /saves requests.
+//   node teste/salvar-fora.mjs [URL]
 import { abrir, dormir } from './navegador.mjs'
 const endereco = process.argv[2] ?? 'https://creaturecrunch.x9kqz.uk/', exige = (certo, oque) => { if (!certo) throw new Error(oque) }
 const n = await abrir(`${endereco}?depurar&saves&semente=7`, { largura: 1280, altura: 720 })

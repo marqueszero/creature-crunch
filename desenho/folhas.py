@@ -1,14 +1,16 @@
-"""Folhas de contato do pacote inteiro: cada desenho acusado, no lugar do defeito, e uma amostra dos aprovados. Original à esquerda, novo à direita.
-Uso: folhas.py PACOTE tom.json uso.json SAIDA [--amostra 160] [cena …]   Sai acusados-NN.jpg, aprovados-NN.jpg e acusados.json (cena, desenho, vídeos em que aparece, motivos)."""
+"""Package contact sheets for every flagged region and a sample of passing drawings. Original on
+the left, new on the right.
+  folhas.py PACKAGE tom.json uso.json OUTPUT [--amostra 160] [scene …]
+Write acusados-NN.jpg, aprovados-NN.jpg and acusados.json (scene, drawing, videos using it and reasons)."""
 import sys, os, json, random
 import numpy as np
 from PIL import Image
 from multiprocessing import Pool
 from scipy import ndimage as ndi
 import encosto, folha, pacote4k
-J = (76, 57)                                                # janela em pontos de 1996
+J = (76, 57)                                                # window in 1996 points
 def motivos(r, t):
-    """[(peso, motivo, x, y)], do pior ao menor. Os limites deixam passar o que não se vê no jogo a 24 quadros por segundo."""
+    """Return (weight, reason, x, y) entries worst first. Ignore changes invisible during playback at 24 fps."""
     m = []; b = r.get('buracos') or []
     if b and (b[0][0] >= 1 or sum(x[0] for x in b) >= 2): m.append((sum(x[0] for x in b), f'linha interrompida {b[0][0]}', b[0][1], b[0][2]))
     for k in ('sumiu', 'nasceu'): m += [(x[1], f'{k} {x[0]} {x[1]}', x[2], x[3]) for x in (r.get(k) or [])[:1] if x[1] >= 1]
@@ -21,7 +23,7 @@ def quadro(a):
     L, c, i, x, y, nome = a; encosto.ONDE or encosto.pasta(L); im = pacote4k.peca(c, i)[0]; z = encosto.nova(c, i, 'g')
     if z is None: return None
     h, w = im.shape[:2]; o = Image.fromarray(im); n = Image.fromarray(z[0])
-    if x < 0:                                               # aprovado: a janela com mais detalhe
+    if x < 0:                                               # passing drawing. Show the most detailed window.
         f = im.astype(float); f[f[..., 3] < 9] = 0; g = np.abs(np.diff(f, axis=1, prepend=0)).max(-1) + np.abs(np.diff(f, axis=0, prepend=0)).max(-1); g = ndi.uniform_filter(g, (min(J[1], h), min(J[0], w)), mode='constant'); y, x = np.unravel_index(g.argmax(), g.shape)
     if w > J[0] * 1.3 or h > J[1] * 1.5: x0, y0 = max(0, min(x - J[0] // 2, w - J[0])), max(0, min(y - J[1] // 2, h - J[1])); b = (x0, y0, min(w, x0 + J[0]), min(h, y0 + J[1])); o = o.crop(b); n = n.crop([int(v * 4.5) for v in b])
     return folha.par(o, n, 228, 304), nome

@@ -1,4 +1,5 @@
-// Quantos quadros cada desenho fica na tela na partida de partida-1996.json. Uso: node teste/uso.mjs > uso.json   ({cena: {desenho: quadros}})
+// Count visible frames per drawing in partida-1996.json.
+//   node teste/uso.mjs > uso.json    Maps scene to drawing IDs and frame counts.
 import { criarJogo } from '../motor/jogo.js'
 import { abrirPacote, json, PARTIDA_1996 } from './pacote.mjs'
 const { semente, fim, cliques } = json(import.meta.dirname, PARTIDA_1996), jogo = criarJogo({ ...abrirPacote(), semente }), uso = {}

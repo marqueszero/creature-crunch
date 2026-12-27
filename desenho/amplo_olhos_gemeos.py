@@ -1,4 +1,5 @@
-"""Feito por programa; não se edita. {(cena, desenho): (cena, desenho riscado em amplo_olhos.py, dx, dy)}: o mesmo rosto de 1996, ponto a ponto, em outra sala ou outro quadro."""
+"""Generated file. Do not edit. Map (scene, drawing) to (scene, drawing traced in amplo_olhos.py, dx, dy) for
+pixel-identical 1996 faces in other rooms or frames."""
 GEMEOS = {
  ('Dining Room', 100): ('Bedroom', 132, 0, 0),
  ('Furnace', 293): ('Laundry', 127, 0, 0),

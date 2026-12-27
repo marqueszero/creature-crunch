@@ -1,8 +1,8 @@
-# Peças da Ante Room desenhadas à mão: o par de chaves que o Wesley tira do bolso e balança (99 a 107). Ver amplo_tracos.py.
+# Hand-drawn Ante Room keys Wesley pulls from his pocket and shakes (99–107). See amplo_tracos.py.
 from amplo_tracos import *
 from tracos.comum_a import chave, depois
 def par(limpa, k1, k2, *mais): return depois(por_cima(limpa=[limpa]), chave(*k1[:2], **k1[2]), chave(*k2[:2], **k2[2]), *mais)
-def dedo(*P, g=.72): return por_cima(tr=[(liso(*P), g)])      # a ponta do dedo religada, por baixo da argola
+def dedo(*P, g=.72): return por_cima(tr=[(liso(*P), g)])      # reconnect the fingertip under the ring
 def par2(limpa, d, k1, k2): return depois(por_cima(limpa=[limpa]), *d, chave(*k1[:2], **k1[2]), chave(*k2[:2], **k2[2]))
 D = {
   99: par2([(542.6, 414.8), (543, 411), (557, 409.6), (557.6, 424), (545, 422.6), (543, 420.4), (543, 417.6)], [dedo((539.4, 416.2), (541.8, 416.4), (543.4, 416.8)), dedo((540.6, 420.4), (542.4, 420.6), (543.6, 420))], ((545, 418.5), (555.6, 421), dict(r=2)), ((544.7, 415), (554.6, 412.2), dict(r=2.1, lado=-1))),
@@ -17,7 +17,8 @@ D = {
  106: par2([(526.2, 353.4), (528.4, 352), (530, 350.4), (534.6, 350.2), (538, 354), (538, 364.5), (522, 364.5), (522, 358)], [dedo((525.6, 352.6), (527.4, 351.6), (528.8, 349.8))], ((528.3, 353.7), (525.2, 362), dict(r=1.8)), ((532, 351.9), (534.8, 361.6), dict(r=1.95))),
  107: par2([(523.6, 353), (525, 350.8), (527, 349.7), (529.4, 348.7), (531.2, 347.9), (532.4, 347.6), (536, 353), (536, 364), (519.4, 364), (519.4, 358)], [dedo((522, 352.4), (523.6, 351.2), (524.6, 349)), dedo((524.4, 349.2), (526.8, 348.8), (529.2, 347.4)), dedo((528.8, 347.6), (530, 348), (531.2, 347.4))], ((525.8, 351.4), (522, 361.4), dict(r=1.8)), ((529.6, 350.4), (532.8, 359.8), dict(r=1.95))),
 }
-# 108: a chave caindo na boca (era um farrapo cinza); em 1996 a argola está entre o dedo e o nariz e a ponta encosta no beiço
+# 108. Restore the key falling into the mouth from a gray scrap. In 1996 the ring sits between finger and nose
+# and the tip touches the lip.
 D[108] = depois(por_cima(limpa=[[(538.9, 366), (541.9, 366.4), (543.6, 370), (544.2, 374.9), (538.2, 374.7), (538.2, 371.8), (538.7, 370)]],
                          cheio=[([(541.7, 366.6), (543.6, 366.6), (544.8, 369), (545, 375.4), (544.3, 375.4), (543.6, 371.6)], PELE), ([(541, 375), (544.5, 375.2), (544.7, 377.3), (542.6, 376.5), (541, 376)], PRETO)], tr=[(liso((541.6, 366.4), (543, 369.4), (544, 372.6), (544.4, 375.8)), .7), (liso((538.4, 363.6), (538.6, 367), (538.3, 370), (537.4, 371.8), (535.9, 372.7)), .72), (liso((537.6, 375.1), (540, 375.3), (542.4, 375.9), (544.6, 376.7)), .86)]),
                 chave((540.3, 368.2), (542, 375.3), r=1.45, w=.8))

@@ -1,6 +1,6 @@
-// O jogo como app na tela de início do iPhone 15 Pro Max, onde a página ocupa a tela inteira: a câmera, os cantos e a barra de baixo
-// tapam algo que se clica? Usa o Chrome com os recortes desse aparelho e confere a capa, os comandos e o palco, em pé e deitado.
-// Uso: node teste/recorte.mjs [endereço] [pasta das fotos]
+// Simulate an iPhone 15 Pro Max home screen app in Chrome. Check for tap targets hidden by the camera,
+// rounded corners or bottom bar in full screen. Test title, controls and stage in both orientations.
+//   node teste/recorte.mjs [URL] [screenshot directory]
 import { join } from 'node:path'
 import { playwright } from './playwright.mjs'
 const [endereco = 'http://127.0.0.1:8899/', fotos] = process.argv.slice(2), navegador = await playwright('chromium')
@@ -10,7 +10,7 @@ try {
     const c = await navegador.newContext({ viewport: { width, height }, deviceScaleFactor: 3, isMobile: true, hasTouch: true }), p = await c.newPage(), cdp = await c.newCDPSession(p)
     await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets })
     await p.goto(`${endereco}?depurar&semente=1`); await p.waitForFunction('!comecar.disabled')
-    // Botão sob a câmera, ou a menos de 4 pontos da borda da área livre.
+    // Flag buttons under the camera or within 4 points of a safe-area edge.
     const tapados = seletor => p.evaluate(({ seletor, i }) => [...document.querySelectorAll(seletor)].filter(b => b.offsetParent || getComputedStyle(b).position === 'fixed').filter(b => { const r = b.getBoundingClientRect(); return r.width && (r.top < i.top || r.left < i.left || r.right > innerWidth - i.right || r.bottom > innerHeight - i.bottom) }).map(b => `${b.textContent.trim() || b.id} ${JSON.stringify(b.getBoundingClientRect())}`), { seletor, i: insets })
     const foto = async n => fotos && p.screenshot({ path: join(fotos, `recorte-${nome.replace(' ', '-')}-${n}.png`), scale: 'css' })
     const capa = await tapados('#capa button'); await foto('capa')

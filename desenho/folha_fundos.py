@@ -1,4 +1,5 @@
-"""Cenário novo contra o de 1996: a sala inteira e um corte de perto (o lugar que mais mudou, ou o x,y dado). Uso: folha_fundos.py PASTA_DOS_FUNDOS SAIDA.jpg cena[:x,y] …"""
+"""Compare each new background to 1996 with a full view and a close-up at the largest change or the given x,y.
+  folha_fundos.py BACKGROUND_DIR OUTPUT.jpg scene[:x,y] …"""
 import sys, json
 from PIL import Image
 from recorta import RAIZ

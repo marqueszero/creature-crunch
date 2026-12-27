@@ -1,5 +1,6 @@
-// Abrir o jogo com o cache vazio, em rede de casa: até a capa aceitar o toque, do «Continuar» à sala desenhada e com som, e do «Pular abertura» ao laboratório.
-// Uso: node teste/abertura.mjs [--redes 200,30] [--sala Kitchen] [--arte p|g|1996] [--pasta .] [--motor webkit]
+// Measure cold-cache startup on a simulated local network. Time the first responsive title screen, Continue
+// to a visible room with sound, and Skip Intro to the lab.
+//   node teste/abertura.mjs [--redes 200,30] [--sala Kitchen] [--arte p|g|1996] [--pasta .] [--motor webkit]
 import { parseArgs } from 'node:util'
 import { json, PARTIDA_1996 } from './pacote.mjs'
 import { playwright } from './playwright.mjs'
@@ -8,12 +9,12 @@ import { entradas, REDES } from './troca-sala.mjs'
 
 const { values: op } = parseArgs({ options: { redes: { type: 'string', default: '200,30' }, sala: { type: 'string', default: 'Hall Closet' }, arte: { type: 'string', default: 'p' }, pasta: { type: 'string' }, motor: { type: 'string', default: 'webkit' } } })
 const { semente } = json(import.meta.dirname, PARTIDA_1996), [e] = entradas([op.sala]), navegador = await playwright(op.motor), OLHOU_A_CAPA = 1500
-// O save de quem acabou de entrar na sala: anda do clique até dois segundos depois da porta.
+// Save just after entering a room. Advance from the click to two seconds past the doorway.
 const { criarJogo } = await import('../motor/jogo.js'), { abrirPacote } = await import('./pacote.mjs'), j = criarJogo({ ...abrirPacote(), semente })
 j.restaurar(e.sv); for (let i = 0; j.estado().quadros < e.chega + 48;) { for (; e.cliques[i]?.quadro === j.estado().quadros; i++) j.ponteiro(e.cliques[i]); j.avancar() }
 const save = JSON.stringify({ quando: 1, desde: 1, cena: j.cenas().atual, mini: '', estado: j.salvar() })
 const pronta = 'window.jogo && window.pagina && pacote.pronta(jogo.cenas().atual) && pagina.quadroNaTela() && som.andando()'
-// Nos 4 s seguintes, por quanto tempo um som que o jogo já pediu ainda não toca.
+// Over the next 4 s, measure how long requested sounds remain silent.
 const mudo = p => p.evaluate(() => new Promise(ok => { const t0 = performance.now(); let antes = t0, falta = 0; const olhar = () => { const t = performance.now(); if (som.andando() && jogo.vozes().some(v => !som.tocando.has(v.id))) falta += t - antes; antes = t; t - t0 > 4000 ? ok(Math.round(falta)) : requestAnimationFrame(olhar) }; olhar() }))
 try {
   for (const nome of op.redes.split(',')) {

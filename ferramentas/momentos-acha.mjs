@@ -1,8 +1,9 @@
-// Acha como ver tudo o que o jogo tem: parte de cada ponto da partida de 1996, tenta cada alvo com os dois botões,
-// segue o que trouxe novidade e por fim joga ao acaso, com semente fixa, atrás do que faltou.
-// Uma receita é { i: ponto da partida, s?: sorteio, h: [[quadro, x, y, 'e' | 'd', quem]], v: [[o que apareceu, quadros depois do último clique]] }:
-// repetida, dá sempre o mesmo resultado. Quem escolhe e grava os momentos é capitulos.mjs.
-//   node ferramentas/momentos-acha.mjs [saida.json] [--juntos 8] [--folego 1]     cerca de um minuto
+// Search for every game event. From each step of the 1996 playthrough, try both buttons on every target.
+// Follow branches with new results, then explore randomly with a fixed seed.
+// Replay a recipe deterministically. i is the playthrough step, optional s the random draw, h lists [frame,
+// x, y, 'e' (left) | 'd' (right), target] and v lists [event, frames after last click]. capitulos.mjs records
+// the selected moments.
+//   node ferramentas/momentos-acha.mjs [saida.json] [--juntos 8] [--folego 1]    About one minute.
 import { spawn } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -17,7 +18,7 @@ export const anda = j => { j.avancar(); atender(j) }
 export const chamou = (r, cena) => `${r.dono === 'aventura' ? '<adventure>' : cena}/${r.dono === 'ator' ? r.ator : '-'}/${r.rotina}`
 export const quieto = j => { const e = j.estado(), m = e.midias[e.cena]; return j.livre() && !m.esperas.length && !m.avisos.length && !e.avisosSom.length }
 
-/** O estado logo antes de cada clique da partida; o ponto -1 é o jogo recém-aberto. */
+/** State immediately before each playthrough click. Step −1 is a freshly opened game. */
 export function pontosDaPartida(pacote) {
   const { semente, cliques } = json(import.meta.dirname, '../teste/partida-1996.json'), j = criarJogo({ ...pacote, semente }), pontos = []
   j.iniciar(); atender(j)
@@ -28,7 +29,7 @@ export function pontosDaPartida(pacote) {
   }
   return pontos
 }
-/** Refaz a receita até logo antes do último clique. */
+/** Replay the recipe up to the last click, stopping just before it. */
 export function refazer(pacote, pontos, r, ate = r.h.at(-1)?.[0] ?? 0) {
   const j = criarJogo(pacote); j.restaurar(pontos[r.i].estado)
   if (r.s !== undefined) j.estado().sorteio = r.s
@@ -41,7 +42,7 @@ export function refazer(pacote, pontos, r, ate = r.h.at(-1)?.[0] ?? 0) {
   while (j.estado().quadros < ate) anda(j)
   return j
 }
-/** As seções de vídeo com desenho que o roteiro cita. */
+/** Video sections with artwork referenced by the script. */
 export function secoesDoRoteiro({ roteiro, midia }) {
   const saida = new Set()
   const ver = o => {
@@ -60,13 +61,13 @@ function procurar(parte, partes, folego) {
   const pacote = abrirPacote(), { midia } = pacote, pontos = pontosDaPartida(pacote), cheias = new Map()
   const desenha = v => { const k = chaveDe(v); if (!cheias.has(k)) cheias.set(k, comDesenho(midia, v)); return cheias.get(k) ? k : null }
   const trecho = v => midia.cenas[v.video.cena].videos[v.video.arquivo][v.video.secao].bandeiras.filter(([q, b]) => b && q && q < v.quadro).length
-  const paradas = new Set() // o que está na tela parado, ou andando sem ninguém mexer
+  const paradas = new Set() // what stays visible or moves without player input
   const olhar = (j, ver) => {
     const e = j.estado(); ver('cena:' + e.cena)
     for (const v of e.midias[e.cena].videos) { const k = desenha(v.video); if (k) v.pausado ? paradas.add(k) : ver(`${k}@${trecho(v)}`) }
     if (j.estado().quadros % 4 === 0) for (const v of j.vozes()) ver(`som:${v.cena ?? ''}/${v.arquivo}`)
   }
-  /** Quem está em cada ponto, pela mesma regra do motor (atorEm, em video.js), com a ordem das camadas feita uma vez só. */
+  /** Find the actor at each point as in the engine's atorEm (actor at position) in video.js. Sort layers once. */
   function mapa(j) {
     const e = j.estado(), m = e.midias[e.cena], cena = pacote.roteiro.cenas[e.cena], camada = {}
     for (const v of emOrdem(m)) camada[v.video.ator] = v.camada
@@ -80,7 +81,7 @@ function procurar(parte, partes, folego) {
     })
     return (x, y) => lista.find(([, tem]) => tem(x, y))?.[0] ?? null
   }
-  /** Um ponto clicável por ator. Perguntar o cursor é caro, então cada ator tem poucas chances. */
+  /** Find one clickable point per actor. Limit attempts because cursor queries are expensive. */
   function alvos(j, passo = 8, x0 = 4, y0 = 4) {
     const vistos = new Map(), quem = mapa(j)
     for (let y = y0; y < 480; y += passo) for (let x = x0; x < 640; x += passo) {
@@ -96,7 +97,7 @@ function procurar(parte, partes, folego) {
   let acaso = parte * 7919 + 17
   const sorteia = n => { acaso = (Math.imul(acaso, 1103515245) + 12345) & 0x7fffffff; return Math.floor(acaso / 0x80000000 * n) }
 
-  /** Um clique (ou só esperar, com `c` nulo) e o que ele mostra. */
+  /** Return what a click reveals, or just wait when c is null. */
   function tentar(pt, c) {
     const j = abrir(pt.estado), cena = j.quadro().cena, antes = new Set(), quadro = j.estado().quadros
     olhar(j, k => antes.add(k)); for (const k of antes) paradas.add(k)
@@ -117,7 +118,7 @@ function procurar(parte, partes, folego) {
   for (const cena of nomes.filter((_, n) => n % partes === parte)) {
     let ronda = pontos.map((p, i) => ({ ...p, i, h: [] })).filter(p => p.cena === cena)
     const todos = [...ronda]
-    for (const p of ronda.slice(0, 2)) tentar(p, null) // quem fica parado também vê coisas
+    for (const p of ronda.slice(0, 2)) tentar(p, null) // waiting can reveal events too
     for (let fundo = 0; fundo < 4 && ronda.length; fundo++) {
       const seguintes = []
       for (const pt of ronda) {
@@ -126,7 +127,7 @@ function procurar(parte, partes, folego) {
       }
       ronda = seguintes.slice(0, Math.round(40 * folego)); todos.push(...ronda)
     }
-    // O mesmo alvo várias vezes seguidas: muita coisa muda na segunda, na terceira, na sexta.
+    // Try the same target repeatedly. Responses often change on the second, third or sixth click.
     const daqui = todos.filter(p => !p.h.length)
     for (const pt of new Set([daqui[0], daqui[daqui.length >> 1], daqui.at(-1)])) {
       const j = abrir(pt.estado); if (!j.livre()) continue
@@ -136,7 +137,7 @@ function procurar(parte, partes, folego) {
         aqui = tentar(aqui, { ...p, botao: 'esquerdo' }); if (aqui?.novas) todos.push(aqui)
       }
     }
-    // Ao acaso, com outros sorteios: o que depende de sorte ou de repetir.
+    // Vary random draws to find events that require luck or repetition.
     for (let n = 0; n < 140 * folego; n++) {
       const de = todos[sorteia(Math.min(todos.length, 200))], estado = JSON.parse(de.estado)
       let pt = de
@@ -149,7 +150,7 @@ function procurar(parte, partes, folego) {
       }
     }
   }
-  // Passeios longos, de sala em sala: o que pede um objeto de outra sala, ou chegar por outra porta.
+  // Explore across rooms to find events requiring an item from elsewhere or entry through a different door.
   for (let n = 0; n < 60 * folego; n++) {
     const i = sorteia(pontos.length)
     let pt = { i, h: [], estado: pontos[i].estado }

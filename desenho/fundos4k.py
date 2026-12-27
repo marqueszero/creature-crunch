@@ -1,5 +1,7 @@
-"""Cenários do ampliador (4 vezes) → tamanho do palco novo, com a cor de 1996 de volta.
-Uso: fundos4k.py SAIDA [cena …]  → SAIDA/<pasta>/fundo-g.webp (2880×2160) e fundo-p.webp (1440×1080), e SAIDA/fundos.json com as medidas. Pula o que já saiu."""
+"""Resize 4× backgrounds to the new stage and restore the original colors.
+  fundos4k.py OUTPUT [scene …]
+Write OUTPUT/<folder>/fundo-g.webp (2880×2160), fundo-p.webp (1440×1080) and measurements in
+OUTPUT/fundos.json. Skip existing outputs."""
 import sys, os, json
 import numpy as np
 from scipy import ndimage as ndi
@@ -12,7 +14,8 @@ canais = lambda f, a: np.stack([f(a[..., k]) for k in range(a.shape[-1])], -1)
 def muda(a, W, H, m): return canais(lambda z: np.asarray(Image.fromarray(z.astype(np.float32), 'F').resize((W, H), m)), a)
 
 def cor(novo, orig, sig=2.0):
-    """O ampliador desvia um pouco o tom: a diferença, medida a 1× e bem borrada, volta para ele. O traço firme fica. Devolve a imagem e o erro antes e depois."""
+    """Correct slight hue drift by adding back the heavily blurred difference measured at 1×. Preserve sharp
+    strokes. Return the image and errors before and after correction."""
     H, W = novo.shape[:2]; h, w = orig.shape[:2]; d = orig - muda(novo, w, h, Image.BOX)
     r = np.clip(novo + muda(canais(lambda z: ndi.gaussian_filter(z, sig, mode='nearest'), d), W, H, Image.BICUBIC), 0, 255)
     return r, d, orig - muda(r, w, h, Image.BOX)

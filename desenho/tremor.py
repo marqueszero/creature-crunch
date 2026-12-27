@@ -1,5 +1,5 @@
-"""Tremor: o que muda no desenho novo de um quadro para o outro e não muda no original.
-Uso: tremor.py SAIDA.jsonl --acaso N SEMENTE | SAIDA.jsonl CENA ARQUIVO SECAO FAIXA PRIMEIRO N"""
+"""Measure jitter where new drawings change between frames while the originals stay fixed.
+  tremor.py OUTPUT.jsonl --acaso N SEED | OUTPUT.jsonl SCENE FILE SECTION TRACK FIRST N"""
 import sys, os, json, random
 import numpy as np
 from scipy import ndimage as ndi
@@ -9,7 +9,7 @@ import desenha, mede
 E = 4
 
 def pares(cena, seq, n):
-    """Trechos de n desenhos seguidos e diferentes."""
+    """Sequences of n consecutive distinct drawings."""
     q = [i for k, i in enumerate(seq) if i >= 0 and (k == 0 or seq[k - 1] != i)]; return q[:n]
 
 def um(a):

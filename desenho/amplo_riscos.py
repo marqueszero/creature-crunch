@@ -1,5 +1,7 @@
-"""Régua para riscar rosto: 1996 | com a mão de agora, os dois com a grade em pontos do desenho; vários por folha. Lê o que o amplo_bancada.py guardou.
-Uso: amplo_riscos.py BANCADA SAIDA.png FATOR "Cena|desenho|caixa" …   caixa = x0,y0,x1,y1; «r12» = 12 pontos em volta dos olhos do Wesley; «-» = o desenho todo"""
+"""Face tracing grid in drawing coordinates. Compare several originals and current edits per sheet using data
+saved by amplo_bancada.py.
+  amplo_riscos.py WORKBENCH OUTPUT.png ZOOM "scene|drawing|box" …
+Use x0,y0,x1,y1 for a box, r12 for 12 points around Wesley's eyes or - for the entire drawing."""
 import sys, os
 sys.path.insert(0, os.getcwd())
 import numpy as np

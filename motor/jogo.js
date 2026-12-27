@@ -1,5 +1,5 @@
-// A porta do motor (contrato em docs/pt/DESENHO.md). Sem navegador, relógio nem arquivo: quem chama dá o roteiro,
-// a mídia e a máscara, e pede um quadro por vez.
+// Engine entry point (see docs/DESIGN.md). The caller supplies the script, media and mask and requests one frame
+// at a time. The engine needs no browser, clock or filesystem.
 import { acabou, contarFade, contarSom, contarTudo, contarVencidos, livre, notandoLivre } from './avisos.js'
 import { recolher } from './canais.js'
 import { copia, estadoNovo, midiaNova, VERSAO } from './estado.js'
@@ -15,16 +15,16 @@ import { amostrasDe, msDoQuadro } from './tempo.js'
 import * as video from './video.js'
 
 export function criarJogo({ roteiro, midia, cobre, semente = 1, rastro = null, gabarito = false, emDobro = false }) {
-  // j.e é o estado, e o único que se salva; o resto é do momento.
+  // Only j.e holds saved state. Everything else is transient.
   const j = {
     roteiro: abrirRoteiro(roteiro), midia, cobre, rastro, e: estadoNovo(semente),
-    gabarito,          // só para o teste: repete os desvios do motor antigo em relação a 1996
-    emDobro,           // só para o teste: pinta também a pose que está saindo, como 1996 (video.js, aVista)
-    agora: 0,          // instante em amostras do que está sendo tratado
-    trocas: 0,         // conta as trocas de cena, para o quadro saber que uma aconteceu
+    gabarito,          // test only. Match the reference engine's deviations from 1996.
+    emDobro,           // test only. Also draw the outgoing pose as in 1996 (aVista in video.js).
+    agora: 0,          // time of the event being processed, in audio samples
+    trocas: 0,         // count scene changes so the frame can detect even a round trip
     fundo: 0, saindo: new Set(), respostas: null,
-    troca: null,       // quem saiu e quem entrou neste quadro (video.js, taparBuraco)
-    antesDaTecla: null, // estado de antes da tecla que pediu para sair: é ele que se salva
+    troca: null,       // exits and entries in this frame (taparBuraco in video.js)
+    antesDaTecla: null, // save the state before the key that requested exit
   }
 
   function iniciar() {
@@ -39,7 +39,7 @@ export function criarJogo({ roteiro, midia, cobre, semente = 1, rastro = null, g
     notandoLivre(j, () => { fase(j, inicial, 'PreCreate'); fase(j, inicial, 'PostCreate') })
   }
 
-  // ---------- um quadro ----------
+  // ---------- one frame ----------
 
   function avancar() {
     if (pedidoAberto(j.e)) return
@@ -49,7 +49,7 @@ export function criarJogo({ roteiro, midia, cobre, semente = 1, rastro = null, g
     j.agora = agora
     som.unir(j)
     notandoLivre(j, () => {
-      // Uma pausa logo no primeiro quadro é contada antes de o relógio andar.
+      // Report pauses on the very first frame before advancing the clock.
       const anda = !midiaDaCena(j.e).avisos.length && !j.e.avisosSom.length
       if (anda) passarVideo()
       escoar(j)
@@ -59,7 +59,7 @@ export function criarJogo({ roteiro, midia, cobre, semente = 1, rastro = null, g
     })
   }
 
-  /** Tudo que o som fez até `agora`, na ordem em que aconteceu. */
+  /** All sound events through `agora` (now), in chronological order. */
   function passarSom(agora) {
     for (let n = 0; ; n++) {
       if (n > 10000) throw new Error('som sem fim no mesmo quadro')
@@ -107,9 +107,9 @@ export function criarJogo({ roteiro, midia, cobre, semente = 1, rastro = null, g
     for (const v of video.avancar(j, m, temSeguinte)) if (!m.reservas[v.fila]) delete j.e.fases[v.fila]
   }
 
-  // ---------- quem joga ----------
+  // ---------- player input ----------
 
-  /** A tecla pode parar numa pergunta; aí nada dela valeu, e responder() a refaz. */
+  /** A prompt rolls back the key action. responder() replays it with the answer. */
   function comRespostas(codigo, respostas) {
     const antes = copia(j.e)
     j.respostas = [...respostas]
@@ -133,7 +133,7 @@ export function criarJogo({ roteiro, midia, cobre, semente = 1, rastro = null, g
     pedidos.shift()
     if (!p.saida) return
     if (p.tipo === 'mensagem') pedidos.push(...(valor === 'sim' ? [{ tipo: 'salvar', saida: true }] : []), { tipo: 'fim' })
-    else if (!valor) j.e = j.antesDaTecla // desistiu de salvar: também desiste de sair
+    else if (!valor) j.e = j.antesDaTecla // canceling the save also cancels the exit
   }
 
   return {
@@ -146,7 +146,7 @@ export function criarJogo({ roteiro, midia, cobre, semente = 1, rastro = null, g
       const m = midiaDaCena(j.e)
       return { cena: j.e.cena, fundo: j.e.cena, camadas: video.camadas(j, m), cursor: m.cursor, cursorVisivel: m.cursorVisivel }
     },
-    /** O mesmo quadro, vídeo a vídeo; `emDobro` mostra sem o conserto. Só para o teste. */
+    /** Show the same frame by video for tests. `emDobro` (double) disables the overlap fix. */
     aVista: (emDobro = j.emDobro) => video.aVista({ ...j, emDobro }, midiaDaCena(j.e)),
     vozes: () => som.vozes(j),
     cenas: () => ({ atual: j.e.cena, preparar: Object.keys(j.e.variaveis.cenas).filter(n => n !== j.e.cena) }),
@@ -162,9 +162,9 @@ export function criarJogo({ roteiro, midia, cobre, semente = 1, rastro = null, g
       const e = typeof json === 'string' ? JSON.parse(json) : copia(json)
       if (e?.versao !== VERSAO) throw new Error(`save da versão ${e?.versao}, o motor é ${VERSAO}`)
       Object.assign(j, { e, agora: amostrasDe(msDoQuadro(e.quadros)), antesDaTecla: null, troca: null })
-      som.unir(j) // save de antes da regra pode trazer dois canais do mesmo som
+      som.unir(j) // older saves may contain two channels for the same sound
     },
-    /** O estado por dentro, para teste e diagnóstico. */
+    /** Internal state for tests and diagnostics. */
     estado: () => j.e,
   }
 }

@@ -1,5 +1,5 @@
-"""Prova em movimento: original à esquerda, novo à direita, com os tempos do jogo.
-Uso: video.py SAIDA.mp4 CENA ARQUIVO SECAO FAIXA PRIMEIRO N [ESCALA] [SEGUNDOS]"""
+"""Preview at game timing with the original on the left and new art on the right.
+  video.py OUTPUT.mp4 SCENE FILE SECTION TRACK FIRST N [SCALE] [SECONDS]"""
 import sys, os, json, subprocess, time
 import numpy as np
 from PIL import Image
@@ -27,7 +27,7 @@ if __name__ == '__main__':
     e = e or max(1, int(min(960 / (x1 - x0), 1080 / (y1 - y0))))
     w, h = (x1 - x0) * e, (y1 - y0) * e; w += w % 2; h += h % 2
     pal = desenha.paleta_cena(cena)
-    um((cena, ids[0], pal, e))                              # aquece a compilação uma vez só
+    um((cena, ids[0], pal, e))                              # warm up the compiler once
     with Pool(int(os.environ.get('CC_JUNTOS', 4))) as p: R = {r[0]: r[1:] for r in p.imap_unordered(um, [(cena, i, pal, e) for i in ids])}
     pasta = os.path.join(os.environ.get('CC_TMP', os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'dados', 'tmp')) + '/quadros', os.path.basename(saida)[:-4]); os.makedirs(pasta, exist_ok=True)
     Q = {}

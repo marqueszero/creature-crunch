@@ -1,5 +1,6 @@
-// Desenha no Node o que a página desenharia, para olhar o jogo sem navegador.
-//   const t = criarTela(); t.pintar(jogo) → RGB 640 × 480; gravarPng(arquivo, rgb, w, h); t.prancha(arquivo, [{ rgb }], colunas)
+// Render the browser view in Node for inspection.
+//   const t = criarTela(); t.pintar(jogo)    // 640×480 RGB
+//   gravarPng(arquivo, rgb, w, h); t.prancha(arquivo, [{ rgb }], colunas)
 import { execFileSync } from 'node:child_process'
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -45,7 +46,7 @@ export function criarTela(pasta = PASTA, midia = json(pasta, 'midia.json')) {
     }
     return rgb
   }
-  /** Junta telas pela metade do tamanho, com uma cruz onde foi o clique. */
+  /** Assemble half-size screens with a cross marking each click. */
   function prancha(arquivo, telas, colunas = 5) {
     const w = W / 2, h = H / 2, linhas = Math.ceil(telas.length / colunas), L = w * colunas, saida = Buffer.alloc(L * h * linhas * 3)
     telas.forEach(({ rgb, x, y }, n) => {

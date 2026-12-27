@@ -1,4 +1,5 @@
-"""Folha bruta do ampliador ao lado da de 1996. Uso: amplo_olha.py SAIDA.png x0,y0,x1,y1 FATOR FOLHA_1X.png AMPLIADA.png …  (várias ampliadas empilham embaixo)"""
+"""Compare the raw upscaled sheet with the original. Stack multiple upscales below.
+  amplo_olha.py OUTPUT.png x0,y0,x1,y1 ZOOM FOLHA_1X.png UPSCALED.png …"""
 import sys
 from PIL import Image
 sai, cx, f, um, *A = sys.argv[1:]; b = list(map(int, cx.split(','))); f = int(f); t = ((b[2] - b[0]) * f, (b[3] - b[1]) * f)

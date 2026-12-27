@@ -1,8 +1,8 @@
-// Arruma desenhos em folhas (prateleiras por altura) e converte a cor para alfa reto.
+// Pack sprites onto sheets in rows by height and convert colors to straight alpha.
 
 const LADO = 4096, FOLGA = 1
 
-/** Dá a cada peça { w, h } um lugar { folha, sx, sy }. Devolve o tamanho de cada folha. */
+/** Assign each { w, h } sprite a sheet and offsets { folha, sx, sy }. Return each sheet's dimensions. */
 export function arrumar(pecas) {
   const ordem = pecas.map((_, i) => i).sort((a, b) => pecas[b].h - pecas[a].h || pecas[b].w - pecas[a].w || a - b)
   const area = pecas.reduce((s, p) => s + (p.w + FOLGA) * (p.h + FOLGA), 0)
@@ -24,7 +24,8 @@ export function arrumar(pecas) {
   return folhas
 }
 
-// Fórmula do programa de 1996: (cor*256 + fundo*(255-alfa) + 127) >> 8. Navegador: cor + fundo*(1-alfa/255).
+// The 1996 player uses (color*256 + background*(255-alpha) + 127) >> 8. Browsers use color +
+// background*(1-alpha/255).
 const medidos = new Map()
 function desvio(cor, reta, alfa) {
   const chave = cor << 8 | alfa
@@ -42,8 +43,9 @@ function desvio(cor, reta, alfa) {
 }
 
 /**
- * Cor pré-multiplicada → alfa reto, no próprio buffer. `medida` acumula o maior erro de ida e volta e
- * o maior desvio na tela; ponto com cor acima do alfa não existe em alfa reto, fica no teto e é contado à parte.
+ * Convert premultiplied RGBA to straight alpha in place. `medida` tracks the worst round-trip error and
+ * on-screen deviation. Straight alpha cannot represent colors above alpha, so clamp and
+ * count these pixels separately.
  */
 export function alfaReto(rgba, medida) {
   for (let i = 0; i < rgba.length; i += 4) {
@@ -64,14 +66,14 @@ export function alfaReto(rgba, medida) {
   return rgba
 }
 
-/** 1 bit por ponto com cobertura, linha alinhada a byte, bit mais alto à esquerda. */
+/** One coverage bit per pixel. Rows start on byte boundaries with the high bit on the left. */
 export function bitsDaMascara(rgba, w, h) {
   const passo = (w + 7) >> 3, m = Buffer.alloc(passo * h)
   for (let y = 0, i = 3; y < h; y++) for (let x = 0; x < w; x++, i += 4) if (rgba[i]) m[y * passo + (x >> 3)] |= 0x80 >> (x & 7)
   return m
 }
 
-/** Cola a peça na folha RGBA. */
+/** Copy the sprite onto the RGBA sheet. */
 export function colar(folha, largura, rgba, p) {
   for (let y = 0; y < p.h; y++) rgba.copy(folha, ((p.sy + y) * largura + p.sx) * 4, y * p.w * 4, (y + 1) * p.w * 4)
 }

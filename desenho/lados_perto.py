@@ -1,4 +1,5 @@
-"""As duas beiras da sala larga em 1× bem de perto, com os objetos. Uso: lados_perto.py estados.json PASTA_1X SAIDA.png pasta[:desenho,desenho] …   (3 vezes, de -107 a 45 e de 595 a 747)"""
+"""Inspect both edges of the 1× wide room with objects, enlarged 3× over −107 to 45 and 595 to 747.
+  lados_perto.py estados.json PASTA_1X OUTPUT.png folder[:drawing,drawing] …"""
 import sys, json
 from PIL import Image
 from multiprocessing import Pool

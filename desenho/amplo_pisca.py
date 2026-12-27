@@ -1,8 +1,11 @@
-"""O que pisca: em cada troca de quadro, acompanha cada pedaço do desenho de 1996 até onde ele foi e compara com o que o novo fez no mesmo caminho. Igual em 1996 e diferente no novo = pisca.
-Também mede, em cada quadro, o pedaço em que o novo mais se afasta de 1996. Sobre o cenário do jogo, camadas juntas, como o jogador vê.
-Uso: [CC_JUNTOS=6] amplo_pisca.py PACOTE FUNDOS SAIDA [--quantas 40] cena …      SAIDA/<pasta>-NN.jpg (5 quadros seguidos: 1996 em cima, novo embaixo) e SAIDA/<pasta>.json
-     amplo_pisca.py PACOTE FUNDOS SAIDA --tira cena ARQUIVO SECAO TROCA x0,y0,x1,y1 [n=6] …      só essas tiras, em SAIDA/tira.jpg
-FUNDOS/<pasta>/fundo-g.webp"""
+"""Detect flicker by tracking each original patch between frames and comparing the new art along the same path.
+Flag changes where the original stayed the same.
+Also measure the largest mismatch within each frame. Composite layers over the game
+background as the player sees them.
+  [CC_JUNTOS=6] amplo_pisca.py PACKAGE BACKGROUNDS OUTPUT [--quantas 40] scene …
+Write OUTPUT/<folder>-NN.jpg (5 consecutive frames, original above new) and OUTPUT/<folder>.json.
+  amplo_pisca.py PACKAGE BACKGROUNDS OUTPUT --tira scene FILE SECTION TRANSITION x0,y0,x1,y1 [n=6] …
+Write only the selected strips to OUTPUT/tira.jpg. Backgrounds come from BACKGROUNDS/<folder>/fundo-g.webp."""
 import sys, os, json, multiprocessing as mp
 import numpy as np
 from PIL import Image, ImageDraw
@@ -11,7 +14,7 @@ from numba import njit
 from recorta import MIDIA, RAIZ
 from pacote4k import peca
 from amplo_contato import abre
-R = 6; J = 9                                                 # até onde um pedaço anda de um quadro para o outro; lado do pedaço (pontos de 1996)
+R = 6; J = 9                                                 # maximum travel per frame and patch side length in 1996 points
 
 class Cena:
     def __init__(s, pac, fundos, c):
@@ -43,7 +46,8 @@ class Cena:
 
 @njit(cache=True, fastmath=True)
 def casa(a0, a1, R, J):
-    """De cada pedaço J×J de a1, o menor afastamento de a0 (média da maior diferença entre os canais) e o passo (dy, dx) que o dá; o passo comprido paga um pouco."""
+    """For each J×J patch in a1, find the closest match in a0 by mean maximum channel difference. Return the
+    distance and (dy, dx) shift, penalizing long steps slightly."""
     H, W = a1.shape[:2]; r = J // 2; best = np.full((H, W), 1e9, np.float32); qy = np.zeros((H, W), np.int8); qx = np.zeros((H, W), np.int8); d = np.empty((H, W), np.float32); s = np.empty((H, W), np.float32); n = float(J * J)
     P = sorted([(abs(dy) + abs(dx), dy, dx) for dy in range(-R, R + 1) for dx in range(-R, R + 1)])
     for c, dy, dx in P:
@@ -70,7 +74,8 @@ def casa(a0, a1, R, J):
 
 @njit(cache=True, fastmath=True)
 def segue(b0, b1, alvo, qy, qx, J, passo):
-    """O mesmo pedaço no novo (2 amostras por ponto), pelo mesmo caminho; meio ponto de folga se ele andou, nenhuma se está parado."""
+    """Follow the same patch in the new art at 2 samples per point. Allow half a point of slack for moving
+    patches and none for stationary ones."""
     H, W = alvo.shape; r = J // 2; S = np.zeros((H, W), np.float32); n = float(4 * J * J)
     for y in range(passo // 2, H, passo):
         for x in range(passo // 2, W, passo):
@@ -89,8 +94,8 @@ def segue(b0, b1, alvo, qy, qx, J, passo):
     return S
 
 def pares(C, t0, t1):
-    """[(nota, x, y, r96, rnovo)] dos piores pedaços desta troca."""
-    cx = C.caixa(*[tuple(i for i in t if i not in u) for t, u in ((t0, t1), (t1, t0))])      # só onde algum desenho trocou
+    """Worst patches in this transition as (score, x, y, original error, new error)."""
+    cx = C.caixa(*[tuple(i for i in t if i not in u) for t, u in ((t0, t1), (t1, t0))])      # only where a drawing changed
     if not cx: return []
     (a0, b0), (a1, b1) = C.quadro(t0, cx), C.quadro(t1, cx); w, h = a0.size; b0, b1 = (np.asarray(b.resize((w * 2, h * 2), Image.BOX), np.int16) for b in (b0, b1)); a0, a1 = np.asarray(a0, np.int16), np.asarray(a1, np.int16)
     fundo = np.asarray(C.a.crop(cx).convert('RGB'), np.int16); viva = ndi.uniform_filter((np.abs(a1 - fundo).max(-1) > 6).astype(np.float32), J) > .3
@@ -107,7 +112,7 @@ def picos(n, cx, piso, k):
     return S
 
 def longe(C, t):
-    """Pedaços em que o novo, visto no tamanho de 1996, mais se afasta de 1996 (3×3 pontos alisados)."""
+    """Largest differences from 1996 after reducing the new art to original size and smoothing over 3×3 points."""
     cx = C.caixa(t)
     if not cx: return []
     a, b = C.quadro(t, cx); b = np.asarray(b.resize(a.size, Image.BOX), np.float32); a = np.asarray(a, np.float32); d = np.abs(np.stack([ndi.gaussian_filter(a[..., k] - b[..., k], 1.) for k in range(3)], -1)).max(-1); f = np.asarray(C.a.crop(cx).convert('RGB'), np.float32); d[np.abs(a - f).max(-1) < 4] *= .5
@@ -123,7 +128,7 @@ def faz(a):
     except Exception as e: return ('e', T, repr(e)[:120])
 
 def tira(C, L, k, B, n=5, z=1.):
-    """n quadros a partir da troca k, na caixa B: 1996 em cima, novo embaixo, no tamanho da tela 4K × z."""
+    """Show n frames starting at transition k in box B, original above new, at 4K screen size times z."""
     q = [C.quadro(t, tuple(B)) for t in L[max(k, 0):k + n]]; t = (int((B[2] - B[0]) * 4.5 * z), int((B[3] - B[1]) * 4.5 * z)); o = Image.new('RGB', ((t[0] + 3) * n, 2 * t[1] + 15))
     for j, (a, b) in enumerate(q): o.paste(a.resize(t, 0), (j * (t[0] + 3), 12)); o.paste(b.resize(t, 3), (j * (t[0] + 3), 14 + t[1]))
     return o

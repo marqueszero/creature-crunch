@@ -1,10 +1,10 @@
-// Abre a página num Chromium de verdade, sem janela e com perfil temporário, e a dirige com mouse e teclado reais.
-// Uso em outro script: const n = await abrir('http://…'); await n.js('…'); await n.clicar(x, y); await n.foto('a.png'); await n.fechar()
+// Open a temporary profile in headless Chromium and send real mouse and keyboard events.
+//   const n = await abrir('http://…'); await n.js('…'); await n.clicar(x, y); await n.foto('a.png'); await n.fechar()
 import { spawn } from 'node:child_process'
 import { globSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 
-/** Onde o Playwright guarda os navegadores: a pasta mandada, ou a do macOS, do Linux e do Windows. */
+/** Look for Playwright browsers in the configured directory or the macOS, Linux and Windows defaults. */
 const NAVEGADORES = process.env.PLAYWRIGHT_BROWSERS_PATH ? [process.env.PLAYWRIGHT_BROWSERS_PATH] : ['Library/Caches', '.cache', 'AppData/Local'].map(p => `${homedir()}/${p}/ms-playwright`)
 export const dormir = ms => new Promise(ok => setTimeout(ok, ms))
 export async function abrir(url, { largura = 1280, altura = 800 } = {}) {
@@ -24,7 +24,7 @@ export async function abrir(url, { largura = 1280, altura = 800 } = {}) {
   }
   const cdp = (method, params = {}) => new Promise((ok, erro) => { espera.set(++n, { ok, erro }); ws.send(JSON.stringify({ id: n, method, params })) })
   await Promise.all([cdp('Page.enable'), cdp('Runtime.enable'), cdp('Emulation.setDeviceMetricsOverride', { width: largura, height: altura, deviceScaleFactor: 1, mobile: false })])
-  if (process.env.COOKIE) { const [name, value] = process.env.COOKIE.split('='); await cdp('Network.setCookie', { name, value, url }) } // COOKIE=nome=valor entra antes da página
+  if (process.env.COOKIE) { const [name, value] = process.env.COOKIE.split('='); await cdp('Network.setCookie', { name, value, url }) } // set COOKIE=name=value before loading the page
   await cdp('Page.navigate', { url })
   const js = async expression => {
     const r = await cdp('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true, userGesture: false })
@@ -37,13 +37,13 @@ export async function abrir(url, { largura = 1280, altura = 800 } = {}) {
     async ate(expressao, ms = 10000) { const t = Date.now(); while (Date.now() - t < ms) { if (await js(expressao).catch(() => false)) return true; await dormir(60) } throw new Error('não aconteceu: ' + expressao) },
     async clicar(x, y, botao = 'left') { await rato('mouseMoved', x, y); await rato('mousePressed', x, y, botao); await rato('mouseReleased', x, y, botao) },
     mover: (x, y) => rato('mouseMoved', x, y),
-    async apertar(seletor) { // mede até a posição parar de mudar: a letra pode chegar depois da caixa
+    async apertar(seletor) { // wait for the position to stabilize because text can arrive after its container
       const onde = () => js(`(()=>{const r=document.querySelector(${JSON.stringify(seletor)}).getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()`)
       let p = await onde()
       for (let q; ; p = q) { await dormir(50); q = await onde(); if (q[0] === p[0] && q[1] === p[1]) break }
       await this.clicar(...p)
     },
-    // Da capa ao jogo aberto (página com ?depurar), nas vozes de LINGUA.
+    // Start the game from the title screen with ?depurar and the voice track chosen by LINGUA.
     async jogar(lingua = process.env.LINGUA ?? 'pt') {
       await this.ate('!comecar.disabled')
       if (lingua !== 'pt') await this.apertar(`#capa [data-voz=${lingua}]`)
@@ -51,15 +51,15 @@ export async function abrir(url, { largura = 1280, altura = 800 } = {}) {
       await this.ate(`window.jogo && window.pagina`, 20000)
       if (await js('pacote.lingua') !== lingua) throw new Error(`o jogo abriu sem as vozes de «${lingua}»`)
     },
-    // Clica num ponto 640 × 480 do jogo.
+    // Click in 640×480 game coordinates.
     async noPalco(x, y, botao) { const r = await js(`(()=>{const r=palco.getBoundingClientRect();return [r.x,r.y,r.width]})()`); await this.clicar(r[0] + (x + .5) * r[2] / 640, r[1] + (y + .5) * r[2] / 640, botao) },
     async foto(arquivo) { writeFileSync(arquivo, Buffer.from((await cdp('Page.captureScreenshot', { format: 'png' })).data, 'base64')) },
     async fechar() {
       const saiu = new Promise(ok => proc.exitCode !== null || proc.signalCode ? ok() : proc.once('exit', ok))
       ws.close(); proc.kill()
-      const forca = setTimeout(() => proc.kill('SIGKILL'), 2000) // às vezes ele ignora o pedido educado
+      const forca = setTimeout(() => proc.kill('SIGKILL'), 2000) // the browser sometimes ignores a graceful shutdown
       await saiu; clearTimeout(forca)
-      proc.stderr.destroy(); proc.unref() // um filho dele pode segurar o cano aberto e o teste não acabaria
+      proc.stderr.destroy(); proc.unref() // a child can keep the pipe open and prevent the test from exiting
       rmSync(perfil, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
     },
   }

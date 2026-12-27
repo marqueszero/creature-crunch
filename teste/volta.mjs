@@ -1,13 +1,14 @@
-// O iPhone devolve o áudio de quem saiu do jogo «running» com o relógio parado, ou «interrupted» (visto no aparelho em 22/12). Aqui o
-// Chromium finge as duas coisas: o jogo tem de voltar sozinho, do mesmo quadro e com os mesmos sons, e a pausa de quem joga tem de continuar pausa.
-// Uso: node teste/volta.mjs [endereço]
+// After leaving the game, iPhone audio may return as "running" with a frozen clock or "interrupted" (observed
+// 22 Dec). Simulate both in Chromium. Resume automatically at the same frame with the same sounds unless the
+// player paused manually.
+//   node teste/volta.mjs [URL]
 import { abrir, dormir } from './navegador.mjs'
 const n = await abrir(`${process.argv[2] ?? 'http://127.0.0.1:8899/'}?depurar&semente=1`), exige = (certo, oque) => { if (!certo) throw new Error(oque) }
 const quadro = () => n.js('jogo.estado().quadros'), sons = () => n.js('[...som.tocando.values()].filter(v => !v.acabou).length')
 try {
   await n.jogar(); await n.ate('jogo.estado().quadros > 30')
   for (const estado of ['running', 'interrupted']) {
-    // Congela o que a página enxerga da placa até alguém suspender e retomar.
+    // Freeze the page's view of the audio device until a suspend and resume cycle.
     await n.js(`(() => { const c = som.ctx, P = AudioContext.prototype, hora = c.currentTime, resume = P.resume; let suspendeu = false
       Object.defineProperty(c, 'currentTime', { configurable: true, get: () => hora }); Object.defineProperty(c, 'state', { configurable: true, get: () => ${JSON.stringify(estado)} })
       const parar = P.suspend.call(c)

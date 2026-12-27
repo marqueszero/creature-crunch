@@ -1,4 +1,6 @@
-"""Desenhos cuja cor se confunde com a da folha (língua rosa em folha rosa): amplo_confere.py FOLHAS  → por cena, quais. Com --refaz: monta folhas 90 em diante só deles, na cor clara mais longe deles; amplo_pacote.py prefere a de número maior."""
+"""Find sprites that blend into their sheet (pink tongue on pink) by scene with amplo_confere.py SHEETS. With
+--refaz, repack them on sheets numbered from 90 using the most distinct light color.
+amplo_pacote.py prefers higher numbers."""
 import sys, json, glob, re
 import numpy as np
 from collections import defaultdict

@@ -1,6 +1,8 @@
-"""Combinações de desenhos de VÍDEOS DIFERENTES que ficam juntos na tela por 3 quadros ou mais (dentro de um vídeo só, quem conta é o combos() do amplo_camadas.py).
-Tirado em 23/12/2026 da partida inteira em português jogada pelo motor (teste/partida-1996.json), só os pares que se tocam. Não se edita. Não traz a partida em inglês, nem o que só aparece em caminho que a partida não faz.
-ENTRE = {cena: [((desenhos de trás para a frente), quadros)]}"""
+"""Drawings from different videos that share the screen for at least 3 frames. For a single video see combos()
+in amplo_camadas.py.
+Generated on 23 Dec 2026 from a full Portuguese playthrough (teste/partida-1996.json). Only touching pairs
+are included. Do not edit. Excludes English playback and paths the run skipped.
+ENTRE maps scenes to lists of (back-to-front drawing tuple, frame count)."""
 ENTRE = {
  'Intro Sc.A': [((1, 0), 3),
   ((2, 0), 3),

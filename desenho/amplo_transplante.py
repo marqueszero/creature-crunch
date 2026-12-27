@@ -1,7 +1,10 @@
-"""Rosto miúdo que muda de traço a cada quadro: o pedaço (nariz, boca) de um quadro que saiu bem é assentado nos vizinhos, com o lugar, o tamanho e a inclinação que mais se parecem com os pontos de 1996 daquele quadro.
-O resultado fica em amplo_rostos.py, que o amplo_mao.retoca cola por cima; é preciso remontar a cena depois.
-Uso: amplo_transplante.py FOLHAS AMPLIADAS CENA --regua SAIDA.png i …            1996 e o novo com régua, para escrever as caixas de PEDIDOS
-     amplo_transplante.py FOLHAS AMPLIADAS CENA SAIDA.jpg [--grava]              faz os PEDIDOS da cena: 1996 | antes | agora"""
+"""Stabilize small faces by fitting a clean nose or mouth to nearby frames. Match position, scale and rotation
+to each target's 1996 pixels.
+amplo_mao.retoca overlays the result stored in amplo_rostos.py. Rebuild the scene afterward.
+  amplo_transplante.py SHEETS UPSCALED SCENE --regua OUTPUT.png i …
+Show both versions with rulers to define boxes in PEDIDOS (requests).
+  amplo_transplante.py SHEETS UPSCALED SCENE OUTPUT.jpg [--grava]
+Process the scene's requests and compare 1996, previous and current results."""
 import sys, os, io, base64, pprint
 import numpy as np
 from PIL import Image, ImageDraw
@@ -11,7 +14,8 @@ import amplo_pacote, amplo_assina, amplo_mao, desenha
 E = 4
 AQUI = os.path.dirname(os.path.abspath(__file__))
 
-# cena: [(alvos, {doador: [linha do corte, contorno do pedaço], em pontos de 1996 no canto do doador; abaixo do corte o contorno do alvo não muda})]
+# map scenes to (targets, {donor: [cut line, patch outline]}) entries in 1996 points from the donor corner.
+# Preserve the target outline below the cut.
 L248 = [51.3, (10.4, 51.6), (11, 48.4), (12.5, 47.8), (15.6, 48), (17, 50.6), (24.6, 51.2), (24.7, 54.9), (19, 55.3), (13, 55.2), (11, 53.8)]
 L249 = [53.2, (10.3, 54), (11.3, 50.6), (13.2, 50.1), (17.6, 50.2), (18.5, 52.6), (25.6, 53.4), (25.8, 57.3), (20, 58), (13.5, 57.8), (11, 56.6)]
 L252 = [52.4, (10.2, 53), (11.9, 49.4), (13.5, 48.9), (17.4, 49.2), (18.2, 51.8), (25.8, 52.4), (25.9, 55.9), (20, 56.5), (13.2, 56.4), (11, 55)]
@@ -24,7 +28,7 @@ B126 = [99, (8, 30.4), (16.4, 30), (15.4, 32), (13.8, 33.4), (14.2, 34.6), (17.4
 B392 = [99, (23.5, 31.4), (28.5, 31), (28.8, 34.8), (29.2, 36), (24, 37), (20.2, 37.5), (20, 35.4), (24, 34.8)]
 B550 = [99, (10.3, 64.6), (11.5, 63.9), (14.5, 64), (17.6, 65.2), (17.9, 67.6), (16, 68.6), (13, 68.6), (11.5, 67.2)]
 F136 = [62.4, (15.8, 58.6), (19, 58), (22.2, 59), (22.2, 62), (20.5, 62.8), (23.8, 62.4), (28.6, 64), (28.6, 66), (24.6, 67.4), (19, 65.6), (14.6, 63.6), (14.4, 62), (17, 61.9)]
-PERTO = {('Lab', 246): (.9, 0)}      # onde a procura larga se engana: (dx, dy) a partir do doador
+PERTO = {('Lab', 246): (.9, 0)}      # override coarse search mistakes with (dx, dy) from the donor
 PEDIDOS = {'Lab': [((240, 241, 242, 243, 244, 245, 250, 251, 253, 254), {252: L252}), ((246, 247), {248: L248})],
            'Hall 1': [((22, 23, 24, 25, 26, 27, 28, 29, 30), {31: A31}), ((33, 34, 35, 36, 37), {38: A38}), ((102, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113), {103: A103}), ((358, 360, 363, 364, 365, 366, 368, 370, 371), {367: A367})],
            'Hall 2': [((279, 281, 283, 284, 285, 286), {280: B280}), ((125, 127, 128, 129, 130, 131, 132, 133), {126: B126}), ((529, 531, 534, 535, 536, 537, 539, 541, 542), {538: A367}), ((391,), {392: B392}), ((549,), {550: B550})],
@@ -33,7 +37,8 @@ PEDIDOS = {'Lab': [((240, 241, 242, 243, 244, 245, 250, 251, 253, 254), {252: L2
 
 
 def pega(c, fol, amp, L, cru=False):
-    """{desenho: (o, u)}: 1996 com folga e o novo 4× premultiplicado com folga, já com a mão (cru = sem o transplante)."""
+    """Map each drawing to (o, u), the padded original and the padded premultiplied 4× redraw after manual
+    edits. cru skips the transplant."""
     S = {}; velho = dict(amplo_mao.amplo_rostos.ROSTOS)
     if cru: amplo_mao.amplo_rostos.ROSTOS.clear()
     for _, i, o, K, cor, *_ in amplo_pacote.tarefas(c, fol, amp, {i: {} for i in range(9999)}, set(L)):
@@ -54,13 +59,15 @@ def mascara(P, forma, macio=1.5):
 
 
 def leva(z, p, c0, forma, ordem=1, canto=(0, 0)):
-    """z (4×) levado para o alvo: p = (dx, dy, tamanho, giro), em pontos de 1996, em volta de c0 (doador); canto = (y, x) da janela, em pontos com folga."""
+    """Transform 4× z onto the target around donor center c0. p gives (dx, dy, scale, rotation) in 1996
+    coordinates. canto gives (y, x) of the padded window."""
     dx, dy, s, g = p; co, si = np.cos(g) / s, np.sin(g) / s; A = np.array([[co, -si], [si, co]]); c = np.array([(c0[1] + M) * E, (c0[0] + M) * E]) - .5; d = np.array([dy, dx]) * E; off = c - A @ (c + d) + A @ (np.array(canto) * E)
     return np.stack([ndi.affine_transform(z[..., k], A, off, forma, order=ordem, mode='constant') for k in range(z.shape[2])], -1) if z.ndim == 3 else ndi.affine_transform(z, A, off, forma, order=ordem, mode='constant')
 
 
 def assenta(od, ud, P, oa, ua, perto=None):
-    """(erro, p, pedaço 4× do alvo, máscara). Procura larga nos pontos de 1996, depois o ajuste fino com o novo."""
+    """Return (error, p, 4× target patch, mask). Search coarsely at original resolution,
+    then refine on the new art."""
     P = np.array(P, float); c0 = (P.min(0) + P.max(0)) / 2; m4 = mascara(P, ud.shape[:2]); a = premul(oa); H, W = a.shape[:2]; d1 = premul(od)
     x0, y0 = np.floor(P.min(0)).astype(int) + M; x1, y1 = np.ceil(P.max(0)).astype(int) + M; q = d1[y0:y1, x0:x1]; mq = np.asarray(Image.fromarray(m4).resize(d1.shape[1::-1], Image.BOX))[y0:y1, x0:x1, None]; L = []
     for s in (.8, .87, .93, 1., 1.08, 1.16):
@@ -91,25 +98,26 @@ def escuro(u): return (u[..., 3] > .5) & (u[..., :3].max(-1) < .5 * u[..., 3])
 
 
 def arremata(u, z, m, corte):
-    """(pedaço, máscara): da linha `corte` para baixo o contorno do rosto do alvo fica inteiro; traço velho que sobraria solto em volta do pedaço vira pele."""
+    """Return (patch, mask). Keep the target face outline intact below corte (cut line) and replace dangling
+    old strokes around the patch with skin."""
     fora = ndi.distance_transform_edt(np.pad(u[..., 3], 1) > .5)[1:-1, 1:-1]; Y = np.arange(u.shape[0])[:, None]; dele = ndi.distance_transform_edt(np.pad(z[..., 3], 1) > .5)[1:-1, 1:-1]; m = np.where(Y > corte, m * np.clip((np.minimum(fora - 5, dele - 8)) / 3, 0, 1), m)
     larga = (ndi.binary_dilation(m > .5, iterations=9) if corte <= 0 or corte > 90 * E else ndi.binary_dilation(m > .5, iterations=12) | ndi.binary_dilation(m > .5, iterations=16) & (Y > corte)) & (fora > 7); r, n = ndi.label(escuro(u) & (fora > 6), np.ones((3, 3))); resto = np.zeros(m.shape, bool); longe = ndi.binary_dilation(m > .5, iterations=28)
     for k, s in enumerate(ndi.find_objects(r), 1):
         q = r[s] == k
         if (q & (m[s] > .3)).any() | (q & larga[s]).all() and q[~larga[s]].sum() == 0: resto[s] |= q & (m[s] < .98)
-        if 0 < corte < 90 * E and (q & (m[s] > .3) & (Y[s[0]] > corte)).any(): resto[s] |= q & (Y[s[0]] > corte) & longe[s] & (fora[s] > 16) & (m[s] < .98)      # boca velha comprida
+        if 0 < corte < 90 * E and (q & (m[s] > .3) & (Y[s[0]] > corte)).any(): resto[s] |= q & (Y[s[0]] > corte) & longe[s] & (fora[s] > 16) & (m[s] < .98)      # long original mouth
     if resto.any():
         v = ndi.gaussian_filter(ndi.binary_dilation(resto, iterations=2).astype(np.float32), .8) * (1 - m); pele = np.array([1, 184 / 255, 0, 1], np.float32); t = np.clip(m + v, 0, 1); z = np.where(t[..., None] > 1e-3, (z * m[..., None] + pele * (t - m)[..., None]) / np.maximum(t, 1e-3)[..., None], z); m = t
     return z.astype(np.float32), m
 
 
 def guarda(z, m):
-    """(canto, webp em base64) do pedaço, com a máscara no lugar da transparência e a transparência do desenho num segundo quadro."""
+    """Return (corner, base64 WebP) with mask in the alpha channel and drawing alpha in a second frame."""
     y, x = np.nonzero(m > .004); s = np.s_[y.min():y.max() + 1, x.min():x.max() + 1]; z, m = z[s], m[s]; a = np.dstack([z[..., :3], m]); b = np.dstack([np.repeat(z[..., 3:], 3, 2), np.ones(m.shape)]); f = io.BytesIO(); Image.fromarray((np.vstack([a, b]) * 255).round().astype(np.uint8), 'RGBA').save(f, 'WEBP', lossless=True, exact=True); return int(x.min()), int(y.min()), base64.b64encode(f.getvalue()).decode()
 
 
 def _um(t):
-    """D: {doador: [linha do corte, contorno…]}."""
+    """D maps each donor to [cut line, outline…]."""
     c, i, D, S = t; oa, ua = S[i]; r = min((assenta(*S[d], P[1:], oa, ua, PERTO.get((c, i))) + (d,) for d, P in D.items() if d != i), key=lambda r: r[0]); e, p, z, m, agora, d = r
     P = np.array(D[d][1:], float); y0 = (P[:, 1].min() + P[:, 1].max()) / 2; corte = 0 if D[d][0] == 0 else (y0 + p[1] + (D[d][0] - y0) * p[2] + M) * E; z, m = arremata(ua, z, m, corte); return i, (e, p, z, m, agora, d)
 
@@ -134,7 +142,7 @@ if __name__ == '__main__':
     T = PEDIDOS[c]
     if 'SO' in os.environ: q = {int(v) for v in os.environ['SO'].split(',')}; T = [(tuple(i for i in A if i in q), D) for A, D in T]; T = [t for t in T if t[0]]
     S = pega(c, fol, amp, {i for A, D in T for i in [*A, *D] if not isinstance(i, tuple)}, cru=True)
-    for c2 in {d[0] for _, D in T for d in D if isinstance(d, tuple)}: S.update({(c2, i): v for i, v in pega(c2, fol, amp, {d[1] for _, D in T for d in D if isinstance(d, tuple) and d[0] == c2}, cru=True).items()})      # doador de outra cena
+    for c2 in {d[0] for _, D in T for d in D if isinstance(d, tuple)}: S.update({(c2, i): v for i, v in pega(c2, fol, amp, {d[1] for _, D in T for d in D if isinstance(d, tuple) and d[0] == c2}, cru=True).items()})      # donor from another scene
     tar = [(c, i, D, {k: S[k] for k in (i, *D)}) for A, D in T for i in A if i in S]
     with mp.get_context('fork').Pool(int(os.environ.get('CC_JUNTOS', 4))) as p: res = p.map(_um, tar, 1)
     G = []; novos = {}; f = int(os.environ.get('FATOR', 6))

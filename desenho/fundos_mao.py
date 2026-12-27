@@ -1,6 +1,8 @@
-"""O que o ampliador errou nos cenários, consertado à mão. Coordenadas em pontos de 1996 (640×480), canto de cima à esquerda.
-Uso: fundos_mao.py PASTA_DOS_FUNDOS [cena …]. Lê <pasta>/ampliador-g.webp (na primeira vez, guarda ali o fundo-g do ampliador) e grava fundo-g.webp e fundo-p.webp; repetir dá o mesmo resultado.
-Se fundos4k.py refizer uma cena daqui, apague o ampliador-g.webp dela antes de rodar de novo."""
+"""Manual background corrections in 1996 coordinates (640×480) from the top left.
+  fundos_mao.py BACKGROUND_DIR [scene …]
+Read <folder>/ampliador-g.webp, saving the upscaled fundo-g there on the first run. Write fundo-g.webp and
+fundo-p.webp. Repeated runs give the same result.
+If fundos4k.py rebuilds a scene, remove that scene's ampliador-g.webp before rerunning."""
 import sys, os, shutil
 import numpy as np
 from scipy import ndimage as ndi
@@ -21,11 +23,12 @@ def _linha(P, g, borda=0.):
     m = np.asarray(im.reduce(2), np.float32) / 255; return ndi.gaussian_filter(m, borda * E) if borda else m
 
 def de1996(P, forca=1., borda=.5, linha=None):
-    """Volta ao desenho de 1996, ampliado macio, dentro da área (ou ao longo da linha de largura dada): onde ele é fora de foco ou quase liso, o ampliador inventou."""
+    """Restore a smooth enlargement of the original inside an area or along a line of given width where
+    upscaling added details to blurry or nearly flat regions."""
     def f(a, o): m = (_area(P, borda) if linha is None else _linha(P, linha, borda))[..., None] * forca; return a * (1 - m) + o * m
     return f
 def remenda(P, g, dx, dy):
-    """Risco que não existe em 1996: leva o grão do lado (dx, dy) com o tom de 1996."""
+    """Cover a spurious stroke with nearby grain from (dx, dy) and the original tone."""
     def f(a, o):
         m = _linha(P, g, .3)[..., None]; v = np.roll(a, (-round(dy * E), -round(dx * E)), (0, 1)); return a * (1 - m) + (borra(o, 1.5 * E) + v - borra(v, 1.5 * E)) * m
     return f
@@ -36,20 +39,22 @@ def cheio(P, cor):
     def f(a, o): m = _area(P, .08)[..., None]; return a * (1 - m) + np.array(cor, np.float32) * m
     return f
 def liso(lim=1):
-    """Onde 1996 é uma cor só (5×5 pontos sem variar mais que lim), o novo também é."""
+    """Keep the new color flat wherever the original varies by at most lim over 5×5 points."""
     def f(a, o):
         o1 = np.stack([np.asarray(Image.fromarray(o[..., k]).resize((640, 480), Image.BOX)) for k in range(3)], -1); v = (ndi.maximum_filter(o1, (5, 5, 1)) - ndi.minimum_filter(o1, (5, 5, 1))).max(-1)
         m = np.asarray(Image.fromarray((v <= lim).astype(np.float32)).resize((W, H), Image.BILINEAR))[..., None]; return a * (1 - m) + o * m
     return f
 
 def canto_claro(y0, y1, eixo, ate):
-    """Vazamento claro na beira esquerda, que é do disco: na tela larga cai no meio da imagem. A beira recebe o outro lado da mancha escura que está ali, espelhado em x = eixo."""
+    """A bright leak on the disc's left edge falls inside the wide image. Mirror the opposite side of the dark
+    patch around x = eixo (axis)."""
     def f(a, o):
         x, y = (np.arange(W) + .5) / E, (np.arange(H) + .5) / E; m = np.clip((ate + 1.2 - x) / 2.4, 0, 1)[None] * (np.clip((y - y0) / 6, 0, 1) * np.clip((y1 - y) / 6, 0, 1))[:, None]; k = np.clip(np.round(2 * eixo * E - 1 - np.arange(W)), 0, W - 1).astype(int); return a * (1 - m[..., None]) + a[:, k] * m[..., None]
     return f
 
 def beira_direita(de, y0=-9, y1=489, dx=.4, dy=.5):
-    """Última coluna de 1996 de outra cor: era o canto da tela e na tela larga vira um risco em pé na emenda. De x = de em diante entra o que está logo antes, espelhado."""
+    """A discolored final column becomes a vertical seam in widescreen. From x = de (start) onward,
+    mirror the preceding strip."""
     def f(a, o):
         x, y = (np.arange(W) + .5) / E, (np.arange(H) + .5) / E; m = np.clip((x - de) / dx + .5, 0, 1)[None] * (np.clip((y - y0) / dy, 0, 1) * np.clip((y1 - y) / dy, 0, 1))[:, None]; k = np.where(x > de - dx / 2, np.round(2 * (de - dx / 2) * E - 1 - np.arange(W)), np.arange(W)).clip(0, W - 1).astype(int); return a * (1 - m[..., None]) + a[:, k] * m[..., None]
     return f
@@ -57,7 +62,7 @@ def beira_esquerda(ate, y0=-9, y1=489):
     f = beira_direita(640 - ate, y0, y1); return lambda a, o: f(a[:, ::-1], o)[:, ::-1]
 
 OLIVA = (187, 187, 125)
-MAO = {   # cena: [(o que estava errado, conserto), …]
+MAO = {   # map scenes to lists of (problem, fix) pairs
  **{n: [('clarão do disco na beira esquerda, no alto, x 0–8', canto_claro(-9, 72, 8.8, 7.6)), ('idem, embaixo', canto_claro(425, 489, 13, 10.5))] for n in ('intro-sc-u', 'intro-sc-s', 'intro-drod-closeup')},
  'hall-2': [('risco amarelo na última coluna, 639,(386–396)', beira_direita(638.3, 385, 396.4))],
  'lab-closet-closeup': [('última coluna preta de alto a baixo, x 639', beira_direita(637.6)), ('contorno esquerdo do clipe da caneta virou uma bolinha clara em 268,267', traco([(269.2, 263.6), (267.8, 266.2), (266.3, 269.6), (264.7, 273.8)], 1.15, (6, 5, 8)))],

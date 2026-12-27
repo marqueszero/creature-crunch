@@ -1,4 +1,5 @@
-"""Laboratório inteiro montado do pacote pronto. Uso: amplo_monta.py PACOTE LARGO_G.webp SAIDA.png   (camadas: lab-quadro.json)"""
+"""Assemble the full lab from the finished package using the layers in lab-quadro.json.
+  amplo_monta.py PACKAGE WIDE_BACKGROUND.webp OUTPUT.png"""
 import sys, os, json
 from PIL import Image
 from amplo_contato import abre

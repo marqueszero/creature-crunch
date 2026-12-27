@@ -1,4 +1,4 @@
-/* A tela dos capítulos e o «anterior» e «próximo». */
+/* Chapter screen and previous/next controls. */
 #capitulos { position: fixed; inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; min-width: 0; margin: 0; padding: 0; border: 0; border-radius: 0; background: #1b1036; overflow: hidden;
   --l: min(78vw, 74dvh, 900px) }
 #capitulos::backdrop { background: none }
@@ -46,7 +46,7 @@
 @media (hover: hover) { .momentos button:hover img { filter: brightness(1.1) } }
 @media (max-height: 460px) { #capitulos { --l: min(60vw, 80dvh) } .trilho { padding-top: 14px } .cap { gap: 6px } #capitulos .lado { top: calc(50% - 40px) } }
 
-/* No jogo: nos cantos de baixo, fora do palco (principal.js deixa o lugar quando a tela não tem sobra). */
+/* Place in the bottom corners outside the stage. principal.js reserves room on tight screens. */
 #passeio { position: fixed; inset: auto max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)); display: flex; justify-content: space-between; align-items: center; gap: 10px; pointer-events: none }
 #passeio[hidden] { display: none }
 #passeio button { pointer-events: auto; min-height: 46px; padding: 0; color: var(--claro); background: rgb(59 29 143 / .88) }

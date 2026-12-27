@@ -1,14 +1,13 @@
-"""Traço: acha as curvas em alta que, reduzidas, devolvem a régua.
+"""Find high-resolution curves that reproduce the measured coverage when reduced.
 
-Um campo liso em malha de F por ponto. Onde o original tem linha, o campo é
-esticado ao longo dela (pincel comprido na direção do traço, estreito de través),
-e as voltas acertam a largura até a tinta reduzida bater com a do original."""
+Use a smooth grid with F cells per original point. Stretch the brush along each stroke and keep it narrow
+across the line. Iterate on width until the reduced ink matches the original."""
 import numpy as np
 from numba import njit, prange
 from scipy import ndimage as ndi
 
 F = 6
-R = 3                       # alcance do pincel, em pontos do original
+R = 3                       # brush reach in original points
 
 def caixa(u, f=F):
     h, w = u.shape
@@ -22,18 +21,18 @@ def _base(n, f):
     return M
 
 def amplia(c, f=F):
-    """B-spline: suave por construção."""
+    """B-splines are smooth by construction."""
     return _base(c.shape[0], f) @ c.astype(np.float32) @ _base(c.shape[1], f).T
 
 def direcao(I, f=F, sd=.55, si=1.0):
-    """Direção do traço em cada ponto da malha e o quanto ela é certa (0 a 1)."""
+    """Return stroke direction and confidence (0 to 1) at each grid point."""
     g = ndi.gaussian_filter(np.pad(I, 2, mode='edge').astype(np.float32), .35)[2:-2, 2:-2]
     a = amplia(g, f)
     gx = ndi.gaussian_filter(a, sd * f, order=(0, 1)); gy = ndi.gaussian_filter(a, sd * f, order=(1, 0))
     s = lambda z: ndi.gaussian_filter(z, si * f)
     xx, yy, xy = s(gx * gx), s(gy * gy), s(gx * gy)
     d = np.sqrt((xx - yy) ** 2 + 4 * xy * xy); t = xx + yy
-    ang = .5 * np.arctan2(2 * xy, xx - yy) + np.pi / 2          # ao longo do traço
+    ang = .5 * np.arctan2(2 * xy, xx - yy) + np.pi / 2          # along the stroke
     coe = np.where(t > 1e-7, d / (t + 1e-7), 0)
     return ang.astype(np.float32), coe.astype(np.float32)
 
@@ -61,14 +60,14 @@ def _pincel(c, ang, coe, ativo, f, r, longo, curto, iso, fora, phi):
             phi[y, x] = s / n if n > 0 else fora
 
 def cobre(phi, larg=1.0):
-    """Quanto cada ponto da malha está dentro da curva (borda com largura de um ponto da malha)."""
+    """Measure how far each grid point lies inside the curve with a one-cell transition at the edge."""
     gy, gx = np.gradient(phi)
     g = np.sqrt(gx * gx + gy * gy)
     g = np.maximum(ndi.uniform_filter(g, 3), .02)
     return np.clip(.5 + phi / (g * larg), 0, 1)
 
 def realca(I, piso=.28):
-    """Linha fraca de um ponto de largura é linha inteira, só que fina: normaliza pelo mais escuro ao lado."""
+    """Treat a faint one-point stroke as a complete thin line. Normalize by the darkest nearby value."""
     m = ndi.maximum_filter(I, footprint=np.array([[0, 1, 0], [1, 1, 1], [0, 1, 0]], bool))
     m = np.maximum(m, ndi.gaussian_filter(m, .8))
     return np.where(m < 1, I / np.clip(m, piso, 1), I)
@@ -86,7 +85,7 @@ def _fio(I, ang, coe, longo, curto, S):
             S[y, x] = s / n
 
 def fio(I, f=F, longo=1.5, curto=.38):
-    """Linha fraca (pena leve) chega picotada da redução: a tinta dela é redistribuída ao longo do traço."""
+    """Redistribute ink along faint strokes broken by downsampling."""
     ang, coe = direcao(I, f, si=1.25); m = f // 2
     ang, coe = ang[m::f, m::f], coe[m::f, m::f]
     S = np.empty(I.shape); _fio(I.astype(np.float64), ang, coe, longo, curto, S)
@@ -118,7 +117,7 @@ def direcao_alta(u, f=F, sd=.4, si=.7):
 
 @njit(cache=True, fastmath=True)
 def _espalha(W, V, f, r, sig, saida):
-    """Média ponderada por área das cores vizinhas: leva cada cor até o meio da linha que a separa da outra."""
+    """Use area-weighted neighboring colors to extend each fill to the center of its separating line."""
     h, w, K = W.shape; H, L = h * f, w * f
     ker = np.empty((f, 2 * r + 1))
     for a in range(f):
@@ -138,11 +137,12 @@ def _espalha(W, V, f, r, sig, saida):
                 for k in range(K): saida[y, x, k] += p * tmp[y, ii, k]
 
 def cores(W, f=9, sig=.5, voltas=6):
-    """Rótulo de cor em alta (0 = vazio, 1.. = paleta), ignorando a tinta."""
+    """Label high-resolution colors ignoring ink. Zero denotes empty space and positive
+    values index the palette."""
     w = W[..., 1:].astype(np.float32).copy()
     alvo = w.copy(); livre = w.sum(-1)
     saida = np.empty((w.shape[0] * f, w.shape[1] * f, w.shape[2]), np.float32)
-    # onde só há tinta, a cor vem de quem está mais perto
+    # use the nearest color under solid ink
     lar = np.stack([ndi.gaussian_filter(w[..., k], 1.6) for k in range(w.shape[2])], -1)
     w += .02 * lar + 1e-6 * np.stack([ndi.gaussian_filter(w[..., k], 6) for k in range(w.shape[2])], -1)
     c = w.copy()
@@ -151,8 +151,9 @@ def cores(W, f=9, sig=.5, voltas=6):
 
 @njit(cache=True, fastmath=True)
 def _pule(phi, I, peso, ativo, ang, coe, f, voltas, mu, lam, teto, junto, folga):
-    """Alisa a curva encurtando-a (curvatura) enquanto a área de cada ponto puxa de volta para a do original.
-    phi em casas da malha, positivo dentro. É o que o pulso firme faz: mesma linha, sem caroço."""
+    """Smooth the curve by curvature shortening while pulling each pixel's area back
+    toward its original coverage.
+    phi is measured in grid cells, positive inside. This removes bumps while preserving the stroke."""
     H, W = phi.shape; h, w = I.shape
     r = np.zeros((h, w), np.float32); r0 = np.zeros((h, w), np.float32); q = phi.copy()
     cj, ci = np.nonzero(ativo)
@@ -164,7 +165,8 @@ def _pule(phi, I, peso, ativo, ang, coe, f, voltas, mu, lam, teto, junto, folga)
                     for x in range(i * f, i * f + f):
                         s += min(max(.5 + phi[y, x], 0.0), 1.0)
                 r0[j, i] = (I[j, i] - s / (f * f)) * peso[j, i]
-        # o erro de um ponto só é soluço da redução de 1996; o erro que se repete ao longo do traço é forma
+        # isolated errors usually come from original downsampling. Repeated errors
+        # along a line indicate shape.
         for z in range(len(cj)):
                 j = cj[z]; i = ci[z]
                 k = coe[j, i] ** 2; ca = np.cos(ang[j, i]); sa = np.sin(ang[j, i]); s = 0.0; n = 0.0
@@ -200,7 +202,7 @@ def _pule(phi, I, peso, ativo, ang, coe, f, voltas, mu, lam, teto, junto, folga)
                 ia = max(i0, 0); ib = min(i0 + 1, w - 1)
                 rr = (1 - ty) * ((1 - tx) * r[ja, ia] + tx * r[ja, ib]) + ty * ((1 - tx) * r[jb, ia] + tx * r[jb, ib])
                 rr = .5 * rr + .5 * r[j, i]
-                # volta a ser distância: inclinação 1
+                # restore unit slope for a distance field
                 sg = c / np.sqrt(c * c + 1.0)
                 gm = 0.0
                 if sg > 0:
@@ -215,7 +217,7 @@ def _pule(phi, I, peso, ativo, ang, coe, f, voltas, mu, lam, teto, junto, folga)
     return phi
 
 def distancia(phi):
-    """Campo → distância com sinal, em casas da malha, guardando a posição fina da borda."""
+    """Convert a field to signed distance in grid cells while preserving subcell edge positions."""
     d = phi / np.maximum(ndi.uniform_filter(np.hypot(*np.gradient(phi)), 3), .02)
     m = phi > 0
     fora = ndi.distance_transform_edt(~m) - .5; den = ndi.distance_transform_edt(m) - .5
@@ -230,7 +232,7 @@ def pule(phi, I, peso=None, voltas=70, mu=.3, lam=.4, teto=.22, junto=2.0, folga
     m = f // 2
     a, c = ang[m::f, m::f], coe[m::f, m::f]
     phi = _pule(distancia(phi), I, peso, perto, a, c, f, voltas // 2, mu, lam, teto, junto, folga)
-    # linha interrompida ou vão fechado não se resolve empurrando a borda: onde a conta não fecha, abre ou emenda
+    # moving an edge cannot fix a broken line or closed gap. Open or join where the fit fails.
     r = (I - caixa(np.clip(.5 + phi, 0, 1), f)) * peso
     if emenda and np.abs(r).max() > .15:
         al, cl = direcao(I, f)
@@ -240,7 +242,7 @@ def pule(phi, I, peso=None, voltas=70, mu=.3, lam=.4, teto=.22, junto=2.0, folga
     return _pule(phi, I, peso, perto, a, c, f, voltas - voltas // 2, mu, lam, teto, junto, folga)
 
 def cores2(W, f=F, sig=.45, **kw):
-    """Campos das cores: onde duas cores se tocam sem linha (sarda, brilho, dente), a curva é polida como a da tinta."""
+    """Smooth boundaries between colors without ink (freckles, highlights, teeth) like ink curves."""
     w = W[..., 1:].astype(np.float32); I = W[..., 0]
     K = w.shape[2]
     lar = np.stack([ndi.gaussian_filter(w[..., k], 1.6) for k in range(K)], -1)
@@ -249,10 +251,11 @@ def cores2(W, f=F, sig=.45, **kw):
     s = np.empty((w.shape[0] * f, w.shape[1] * f, K), np.float32)
     _espalha(c, c, f, 3, sig, s)
     s /= s.sum(-1, keepdims=True) + 1e-12
-    # parte de cada cor entre as cores: a tinta por cima não encolhe a mancha (é daí que saía a fresta ao lado da linha)
+    # compute each color's share among fills alone so overlaid ink cannot shrink a patch and
+    # leave a gap beside the line
     cs_ = w.sum(-1, keepdims=True); parte = np.where(cs_ > .05, w / np.maximum(cs_, .05), np.stack([caixa(s[..., k], f) for k in range(K)], -1))
     livre = np.clip(1.15 - 1.2 * I, 0, 1); tam = w.sum((0, 1)); soltas = []
-    # maior e segunda maior por casa: diferença de cada cor contra a melhor das outras
+    # use the two largest values per cell to compare each color with its strongest competitor
     q1 = s.argmax(-1); v1 = s.max(-1); s2 = s.copy(); np.put_along_axis(s2, q1[..., None], -1, -1); v2 = s2.max(-1)
     for k in range(1, K):
         toca = (w[..., k] > .08) & (w[..., k] < .92 * (1 - I)) & (I < .3)

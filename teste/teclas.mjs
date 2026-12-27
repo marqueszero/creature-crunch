@@ -1,4 +1,5 @@
-// Teclado e perguntas: pular a abertura, sair com e sem salvar, desistir de sair, salvar com Ctrl+S.
+// Test keyboard prompts for skipping the intro, quitting with or without saving, canceling
+// exit and saving with Ctrl+S.
 import assert from 'node:assert/strict'
 import { criarJogo } from '../motor/jogo.js'
 import { abrirPacote, json, PARTIDA_1996 } from './pacote.mjs'
@@ -8,7 +9,7 @@ const novo = () => criarJogo({ ...pacote, semente: 7 })
 const anda = (j, ate, max = 20000) => { for (let n = 0; !ate(); n++) { assert(n < max, `parado em ${j.quadro().cena}`); assert.equal(j.pedido(), null); j.avancar() } }
 const estado = j => JSON.stringify(j.salvar())
 
-// abertura: Esc pergunta; não = segue igual, sim = vai ao laboratório
+// Esc during the intro prompts the player. No continues and Yes skips to the lab.
 const j = novo()
 j.iniciar()
 for (let i = 0; i < 100; i++) j.avancar()
@@ -33,7 +34,7 @@ assert.deepEqual(j.pedido(), { tipo: 'salvar' })
 j.responder(true)
 assert.equal(j.pedido(), null)
 
-// sair: Esc, sim, e a pergunta de salvar; o que se salva é o jogo de antes do Esc
+// press Esc, confirm exit and answer the save prompt. Save the state before Esc.
 const jogando = estado(j)
 const sair = () => { const c = novo(); c.restaurar(jogando); c.tecla(ESC); assert.match(c.pedido().texto, /^Are you sure you want to exit/); return c }
 let c = sair()
@@ -48,12 +49,12 @@ c.responder(true)
 assert.deepEqual(c.pedido(), { tipo: 'fim' })
 c = sair(); c.responder('sim'); c.responder('nao')
 assert.deepEqual(c.pedido(), { tipo: 'fim' })
-c = sair(); c.responder('sim'); c.responder('sim'); c.responder(false) // desistiu de salvar
+c = sair(); c.responder('sim'); c.responder('sim'); c.responder(false) // canceled save
 assert.equal(c.pedido(), null); assert.equal(estado(c), jogando)
 const volta = novo(); volta.restaurar(JSON.parse(jogando)); volta.avancar()
 assert.equal(volta.quadro().cena, 'Lab')
 
-// a mesma semente dá o mesmo jogo, e a imagem e o som descritos batem com o que existe na mídia
+// identical seeds must reproduce the same game. Check image and sound references against actual media.
 const { cliques, fim, semente } = json(import.meta.dirname, PARTIDA_1996)
 const k = criarJogo({ ...pacote, semente })
 k.iniciar()

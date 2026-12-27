@@ -3,7 +3,7 @@
 *.flac binary
 *.webp binary
 *.png binary
-# Desenhos embutidos e dados do jogo: não contam como código
+# Exclude embedded artwork and game data from code statistics
 desenho/amplo_rostos.py linguist-generated
 jogo/** linguist-vendored
 teste/gabarito/** linguist-generated

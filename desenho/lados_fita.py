@@ -1,4 +1,5 @@
-"""Fila de desenhos na beira, de perto e com régua. Uso: lados_fita.py SAIDA.png pasta e|d zoom largura y0 y1 i i i…"""
+"""Inspect edge drawings in sequence with a ruler. Use e for left or d for right.
+  lados_fita.py OUTPUT.png folder e|d zoom width y0 y1 i i i…"""
 import sys
 from PIL import Image, ImageDraw
 from recorta import desenho

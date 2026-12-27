@@ -1,4 +1,5 @@
-"""Tira desenhos do pacote para PNG. Uso: recorta.py SAIDA cena:indice … | recorta.py SAIDA --acaso N SEMENTE | --video CENA ARQUIVO SECAO FAIXA"""
+"""Extract drawings from the package as PNGs.
+  recorta.py OUTPUT scene:index … | recorta.py OUTPUT --acaso N SEED | --video SCENE FILE SECTION TRACK"""
 import json, random, sys, os
 import numpy as np
 from PIL import Image
@@ -16,7 +17,8 @@ def desenho(cena, i):
     f, sx, sy, w, h, x, y = MIDIA['cenas'][cena]['desenhos'][i][:7]
     return folha(cena, f).crop((sx, sy, sx + w, sy + h)), x, y
 def acerta(im, x):
-    """A coluna 0 do palco saiu do disco com vermelho e azul trocados (e um pouco escura) em alguns desenhos: destroca, e onde é a mesma cor da vizinha fica igual a ela."""
+    """On some disc sprites, stage column 0 is slightly dark with red and blue swapped. Swap them back and
+    match the adjacent pixel where both should have the same color."""
     if x > 0 or im.shape[1] < 3 - x: return im
     c = im[:, -x].astype(int); v = im[:, 1 - x].astype(int); m = (c[:, 3] > 60) & (v[:, 3] > 60) & (np.abs(v[:, 0] - v[:, 2]) > 20); d = c[:, [2, 1, 0, 3]]
     if m.sum() < 3 or np.abs(c[m][:, :3] - v[m][:, :3]).mean() < 1.25 * np.abs(d[m][:, :3] - v[m][:, :3]).mean() + 1: return im

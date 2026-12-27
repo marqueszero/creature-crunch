@@ -1,6 +1,6 @@
-// Capítulos e momentos: a tela que mostra o jogo inteiro em ordem, e o «anterior» e «próximo» de quem está passeando por ele.
-// Os dados vêm de ferramentas/capitulos.mjs. A lista só é buscada ao abrir a tela; cada estado, quando o dedo encosta nele.
-// Quem põe o jogo no ponto escolhido, e guarda o jogo da pessoa antes, é principal.js.
+// Browse chapters and moments in game order and step through them with Previous and Next.
+// ferramentas/capitulos.mjs builds the data. Fetch the list when the screen opens and each state on touch.
+// principal.js preserves the player's game before jumping to the selected point.
 const BASE = '/capitulos/'
 const TEXTO = {
   pt: { capitulos: 'Capítulos', fechar: 'Fechar', anterior: 'Anterior', proximo: 'Próximo', voltar: 'Voltar ao meu jogo', seguir: 'Seguir', momentos: 'Momentos', falhou: 'Os capítulos não carregaram.', naoVeio: 'Não carregou. Tente de novo.' },
@@ -10,14 +10,16 @@ const SETA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4 7 12l8 
 const el = (tag, props = {}, ...filhos) => { const e = Object.assign(document.createElement(tag), props); e.append(...filhos); return e }
 
 /**
- * `ir(item, estado)`: põe o jogo no capítulo ou momento, e só termina com ele na tela. `aquecer(cena)`: vai buscando a sala; `esfriar()`: as que ainda vinham deixam de vir.
- * `meuJogo()`: { tem, voltar } se a pessoa tem um jogo dela à espera; `parado()`: { nome, seguir } do último passeio.
+ * `ir(item, estado)` jumps to a chapter or moment and resolves once visible. `aquecer(cena)` preloads a room
+ * and `esfriar()` cancels pending loads.
+ * `meuJogo()` returns { tem, voltar } for a waiting game (available, return). `parado()` returns { nome,
+ * seguir } for the last tour (name, resume).
  */
 export function criarCapitulos({ lingua, ir, aquecer, esfriar, meuJogo, parado, avisar, aoFechar }) {
   let lista = null, versao = '', atual = null, noMeio = null, indo = null
   const estados = new Map(), t = () => TEXTO[lingua()] ?? TEXTO.pt, nome = item => item[lingua()] ?? item.pt
 
-  // ---------- dados ----------
+  // ---------- data ----------
   const pedir = async (caminho, comVersao = true) => { const r = await fetch(BASE + caminho + (comVersao ? versao : '')); if (!r.ok) throw new Error(`${caminho}: ${r.status}`); return r }
   let vindo = null
   const carregar = () => vindo ??= (async () => {
@@ -34,13 +36,13 @@ export function criarCapitulos({ lingua, ir, aquecer, esfriar, meuJogo, parado, 
     }
     return estados.get(item.id)
   }
-  /** O dedo encostou no momento, ou o capítulo parou no meio da tela: o estado e a sala já vêm vindo. */
+  /** Start fetching the state and room on touch or when a chapter settles at the center of the screen. */
   const preparar = item => { estado(item).catch(() => {}); for (const cena of [item.cena, ...item.vem ?? []]) aquecer(cena) }
   const imagem = (item, extra = {}) => el('img', { alt: '', loading: 'lazy', decoding: 'async', draggable: false, src: `${BASE}m/${item.id}.webp${versao}`, ...extra })
 
   const doId = id => lista?.flatMap(c => [c, ...c.momentos]).find(i => i.id === id) ?? null
 
-  // ---------- a tela ----------
+  // ---------- screen ----------
   const trilho = el('div', { className: 'trilho' }), grade = el('ul', { className: 'momentos' }), luz = el('div', { className: 'luz' }), luz2 = el('div', { className: 'luz' })
   const fechar = el('button', { type: 'button', className: 'fechar', innerHTML: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>' })
   const meu = el('button', { type: 'button', className: 'meu' }), lados = [-1, 1].map(d => el('button', { type: 'button', className: `lado ${d < 0 ? 'antes' : 'depois'}`, innerHTML: SETA, tabIndex: -1, ariaHidden: 'true' }))
@@ -63,7 +65,7 @@ export function criarCapitulos({ lingua, ir, aquecer, esfriar, meuJogo, parado, 
     meu.textContent = m ? t().voltar : p ? `${t().seguir} · ${nome(p)}` : ''
     meu.onclick = async () => { await (m ?? p).voltar(); tela.close() }
   }
-  /** Só a pontinha aparece: o toque traz para o meio em vez de abrir. */
+  /** Tapping a barely visible card centers it first. */
   function longe(b) { const r = b.getBoundingClientRect(), a = trilho.getBoundingClientRect(); return Math.min(r.right, a.right) - Math.max(r.left, a.left) < r.width * .6 }
   const manso = () => matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'
   function centrar(n, como = manso()) {
@@ -74,7 +76,7 @@ export function criarCapitulos({ lingua, ir, aquecer, esfriar, meuJogo, parado, 
   let demora
   function noCentro(n) {
     const c = lista[n]; if (!c || c === noMeio) return
-    noMeio = c; esfriar() // a sala por que se passou não disputa a rede com as imagens desta
+    noMeio = c; esfriar() // keep rooms scrolled past from competing with visible images for bandwidth
     for (const [k, b] of cartoes().entries()) b.classList.toggle('meio', k === n)
     lados[0].disabled = n === 0; lados[1].disabled = n === lista.length - 1
     const [cima, baixo] = luz.classList.contains('acesa') ? [luz, luz2] : [luz2, luz]
@@ -86,9 +88,12 @@ export function criarCapitulos({ lingua, ir, aquecer, esfriar, meuJogo, parado, 
       b.addEventListener('click', () => escolher(m, b))
       return el('li', {}, b)
     }))
-    clearTimeout(demora); demora = setTimeout(async () => { await imagensNaTela(); if (tela.open && noMeio === c) preparar(c) }, 1200) // só quem parou para olhar: a sala traz as vozes todas, uns 4 MB
+    clearTimeout(demora); demora = setTimeout(async () => { await imagensNaTela(); if (tela.open && noMeio === c) preparar(c) }, 1200) // wait until browsing stops because a room loads about 4 MB of voices
   }
-  /** Primeiro o que se vê: uma sala são megabytes, e no celular as miniaturas ficavam vazias atrás dela (23/12). */
+  /**
+   * Prioritize visible images. On mobile, thumbnails stayed blank behind a
+   * multi-megabyte room download (23 Dec).
+   */
   const imagensNaTela = () => Promise.all([trilho.children[noMeio.n], ...grade.children].filter(e => e.getBoundingClientRect().top < innerHeight).map(e => e.querySelector('img')).filter(i => !i.complete)
     .map(i => new Promise(ok => { i.onload = i.onerror = ok; setTimeout(ok, 5000) })))
   let quadro = 0
@@ -107,7 +112,7 @@ export function criarCapitulos({ lingua, ir, aquecer, esfriar, meuJogo, parado, 
     tela.classList.remove('indo'); b.classList.remove('escolhido')
     if (foi) tela.close()
   }
-  // Setas: entre os capítulos, e dali para os momentos e de volta. As teclas daqui não chegam ao jogo.
+  // Use arrows to navigate chapters and move into or out of moments. Keep these keystrokes out of the game.
   tela.addEventListener('keydown', e => {
     e.stopPropagation()
     const foco = document.activeElement, momentos = [...grade.querySelectorAll('button')], k = momentos.indexOf(foco), dir = { ArrowLeft: -1, ArrowRight: 1 }[e.key]
@@ -120,7 +125,7 @@ export function criarCapitulos({ lingua, ir, aquecer, esfriar, meuJogo, parado, 
     if (para.parentNode === trilho) { centrar([...trilho.children].indexOf(para)); rolo.scrollTo({ top: 0, behavior: manso() }) }
   })
 
-  /** `id`: abre já neste capítulo, ou com este momento à mão. */
+  /** Open at the chapter or within reach of the moment identified by `id`. */
   async function mostrar(id) {
     try { await carregar() } catch (erro) { console.warn(erro); avisar(t().falhou); aoFechar(); return }
     noMeio = null
@@ -130,12 +135,12 @@ export function criarCapitulos({ lingua, ir, aquecer, esfriar, meuJogo, parado, 
     if (doId(id)?.capitulo) { const b = grade.children[este.k].firstChild; b.scrollIntoView({ block: 'center' }); b.focus({ preventScroll: true, focusVisible: true }) }
   }
 
-  // ---------- anterior e próximo ----------
+  // ---------- previous and next ----------
   const setas = [-1, 1].map(d => el('button', { type: 'button', innerHTML: SETA, className: d < 0 ? 'antes' : 'depois' })), onde = el('button', { type: 'button', className: 'onde' })
   const barra = el('nav', { id: 'passeio', hidden: true }, setas[0], onde, setas[1])
   document.body.append(barra)
   const passeio = () => atual
-  /** Quem abriu um capítulo pula de capítulo em capítulo; quem abriu um momento, de momento em momento, atravessando os capítulos. */
+  /** Step by chapter when starting from a chapter. From a moment, step through moments across chapter boundaries. */
   function vizinho(d) {
     if (!atual || !lista) return null
     const todos = atual.capitulo ? lista.flatMap(c => c.momentos) : lista
@@ -147,7 +152,7 @@ export function criarCapitulos({ lingua, ir, aquecer, esfriar, meuJogo, parado, 
     barra.setAttribute('aria-label', t().capitulos); onde.textContent = nome(item); onde.title = t().capitulos
     setas.forEach((b, k) => { const v = vizinho(k ? 1 : -1); b.disabled = !v; b.setAttribute('aria-label', v ? `${k ? t().proximo : t().anterior}: ${nome(v)}` : k ? t().proximo : t().anterior); if (v) estado(v).catch(() => {}) })
   }
-  /** Vai ao item; se outro pedido chega no meio, vale o último. */
+  /** Jump to the item. If another request arrives before completion, the latest wins. */
   function abrir(item) {
     const vez = indo = { item }
     return (async () => {
@@ -172,13 +177,13 @@ export function criarCapitulos({ lingua, ir, aquecer, esfriar, meuJogo, parado, 
     mostrar, abrir, passeio, onde,
     aberta: () => tela.open,
     texto: chave => t()[chave],
-    /** Saiu do passeio: o jogo na tela é o da pessoa, ou nenhum. */
+    /** Leaving the tour restores the player's game or clears the screen if none exists. */
     sair() { indo = null; marcar(null) },
-    /** Mudaram as vozes: os nomes também. */
+    /** Update names when the voice language changes. */
     renomear() { marcar(atual) },
-    /** Quem segue jogando passa de capítulo sozinho: ao entrar na sala do próximo, é nele que está. */
+    /** Advance the chapter automatically when play reaches the next chapter's room. */
     entrou(cena) { if (atual && !atual.capitulo && lista[atual.n + 1]?.cena === cena) marcar(lista[atual.n + 1]) },
-    /** O capítulo ou momento de um passeio guardado. */
+    /** Retrieve the chapter or moment of a saved tour. */
     doId,
     marcar, lista: carregar,
   }

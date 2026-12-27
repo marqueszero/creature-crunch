@@ -1,6 +1,7 @@
-# Peças da Intro Sc.W. Ver amplo_tracos.py e comum_b.py.
+# Intro Sc.W sprites. See amplo_tracos.py and comum_b.py.
 from tracos.comum_b import *
-# A beirada da gola saía em pedaços. Uma linha só, no corpo e em cada pescoço, como 1996 desenha no corpo 79 desta mesma cena.
+# 23 Dec. Restore the fragmented collar edge as a continuous line on the body and each neck, following the
+# original body 79 in this scene.
 COLA = liso((269.2, 239.7), (271.5, 240.5), (274.5, 240.7), (277.6, 239.7))
 def gola(x0, x1, a, b):
     C = corta(COLA, x0, x1); q = corta(COLA, a, b); return fala([junta([(a + .3, 239.4), (b - .5, 239.2)], q[::-1])], limpa=[junta(C, [(x1, 242.4), (x0, 242.4)])], tr=[(C, .7)])

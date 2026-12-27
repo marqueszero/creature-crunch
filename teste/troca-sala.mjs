@@ -1,8 +1,9 @@
-// Trocar de sala como quem joga: do clique da porta à sala nova desenhada e com som, em rede de casa boa e ruim, com o cache vazio e cheio.
-// «Esperou» é o que passou além da animação: o jogo parado, com a imagem congelada e o som mudo, mais o atraso da primeira imagem.
-// A rede só fica lenta do clique em diante; montar o caso vai sem limite.
-// Uso: node teste/troca-sala.mjs [--salas "Hall Closet,Hall 3"] [--cache vazio,cheio] [--motor webkit|chromium] [--arte p|g|1996] [--redes 200,30] [--pasta .]
-//   --pasta: de onde vêm web/ e motor/ (uma versão antiga, para comparar)
+// Time a room transition from door click to visible scene with audio, on fast and slow networks
+// with cold and warm caches.
+// Waiting time excludes the animation. Count frozen, silent gameplay and first-frame delay. Throttle only
+// after the click so setup runs at full speed.
+//   node teste/troca-sala.mjs [--salas "Hall Closet,Hall 3"] [--cache vazio,cheio] [--motor webkit|chromium] [--arte p|g|1996] [--redes 200,30] [--pasta .]
+// --pasta selects the version of web/ and motor/ to compare.
 import { parseArgs } from 'node:util'
 import { criarJogo } from '../motor/jogo.js'
 import { playwright } from './playwright.mjs'
@@ -12,7 +13,7 @@ import { servirRede } from './rede.mjs'
 export const REDES = { 200: { mbit: 200, ms: 4 }, 30: { mbit: 30, ms: 15 } }
 const { semente, fim, cliques } = json(import.meta.dirname, PARTIDA_1996)
 
-/** Para cada sala, a primeira vez que a partida entra nela depois de um clique: o save no quadro desse clique e os cliques dali. */
+/** For the first click leading to each room, save the state on that frame and all subsequent clicks. */
 export function entradas(salas) {
   const jogo = criarJogo({ ...abrirPacote(), semente }), saida = new Map()
   const atender = () => { for (let p; (p = jogo.pedido()) && p.tipo !== 'fim';) jogo.responder(p.tipo === 'salvar' ? true : p.botoes === 'ok' ? 'ok' : 'sim') }
@@ -22,7 +23,7 @@ export function entradas(salas) {
   marcar(0)
   for (let i = 0; jogo.estado().quadros < fim;) {
     const q = jogo.estado().quadros
-    if (cliques[i]?.quadro === q || (q - de > 480 && q % 24 === 0)) marcar(q) // sem clique por perto (abertura), 20 s antes bastam
+    if (cliques[i]?.quadro === q || (q - de > 480 && q % 24 === 0)) marcar(q) // when no click is nearby (intro), start 20 s earlier
     for (; cliques[i]?.quadro === q; i++) { jogo.ponteiro(cliques[i]); atender() }
     jogo.avancar(); atender()
     const { atual } = jogo.cenas()
@@ -33,11 +34,11 @@ export function entradas(salas) {
   return salas.map(s => saida.get(s)).filter(Boolean)
 }
 
-/** Roda dentro da página: joga da porta até 3 s depois de entrar e conta o que atrasou. */
+/** In the page, play from the doorway until 3 s after entry and record delays. */
 export async function naPagina({ sv, para, lista, rede }) {
   await som.ctx.suspend(); jogo.restaurar(sv); await pagina.garantirCenas(); await som.ctx.suspend()
   const g = jogo, avancar = g.avancar.bind(g), atender = () => { for (let p; (p = g.pedido()) && p.tipo !== 'fim';) g.responder(p.tipo === 'salvar' ? true : p.botoes === 'ok' ? 'ok' : 'sim') }
-  // Quem espera já está na sala há um tempo: o que ela mesma e os sons gerais precisam já chegou.
+  // The player has been waiting in the room long enough to load its assets and shared sounds.
   for (let t = performance.now(); performance.now() - t < 90000 && !Object.values(pacote.midia.global.sons).flat().every(s => !s.arquivo || pacote.somPronto(null, s.arquivo));) await new Promise(ok => setTimeout(ok, 50))
   if (rede) await fetch(`/rede?mbit=${rede.mbit}&ms=${rede.ms}`)
   const inicio = g.estado().quadros, t0 = performance.now(), M = { andou: 0, parado: 0, entrou: null, viu: null, depois: 0, mudo: 0, sustos: 0 }

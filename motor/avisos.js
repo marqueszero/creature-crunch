@@ -1,19 +1,19 @@
-// Conta ao roteiro o que aconteceu: vídeo parou ou acabou, som acabou, volume zerou, tempo venceu,
-// o jogador ficou livre. Quem não tem a rotina do aviso, ou já saiu da memória, não é chamado.
+// Notify the script when video pauses or ends, sound finishes, volume reaches zero, a timer expires or the
+// player regains control. Skip missing handlers and unloaded scenes.
 import { carregada } from './estado.js'
 import { midiaDaCena, rodar } from './ordens.js'
 import { desligar } from './temporizadores.js'
 
 const LIMITE = 128
 
-/** Rotina da aventura enxerga sempre a cena da tela. */
+/** Adventure routines always see the scene on screen. */
 function chamar(j, origem, nome, argumentos) {
   const dono = origem.aventura ? { cena: j.e.cena, ator: null, aventura: true } : origem
   if (!origem.aventura && !carregada(j.e, origem.cena)) return
   if (j.roteiro.rotina(dono, nome)) rodar(j, dono, nome, argumentos)
 }
 
-/** O jogador pode agir: basta o cursor à vista. O motor antigo exigia também que nada estivesse pendente. */
+/** A visible cursor lets the player act. The reference engine also required empty queues. */
 export function livre(j) {
   const { e } = j, m = midiaDaCena(e)
   if (!m.cursorVisivel || acabou(e)) return false
@@ -21,14 +21,14 @@ export function livre(j) {
 }
 export const acabou = e => e.pedidos.some(p => p.tipo === 'fim')
 
-/** InputInform e IdleInform: a cena, ou então a aventura. */
+/** Send InputInform and IdleInform to the scene, falling back to the adventure. */
 export function atividade(j, nome) {
   if (acabou(j.e)) return
   const dono = [{ cena: j.e.cena, ator: null, aventura: false }, { cena: j.e.cena, ator: null, aventura: true }].find(d => j.roteiro.rotina(d, nome))
   if (dono) rodar(j, dono, nome)
 }
 
-/** Faz algo e avisa o roteiro se foi isso que devolveu o cursor ao jogador, depois de um clique ou de uma troca de cena. */
+/** Run an action and notify the script if it restores the cursor after a click or scene change. */
 export function notandoLivre(j, faz) {
   const antes = livre(j), { cena } = j.e
   faz()
@@ -38,7 +38,7 @@ export function notandoLivre(j, faz) {
   atividade(j, 'IdleInform')
 }
 
-/** Só se o aviso deste som é o próximo da fila; senão ele espera a vez dele no quadro. */
+/** Dispatch this sound notification only at the head of the queue. Otherwise wait its turn in the frame. */
 export function contarSom(j, canal) {
   if (j.e.avisosSom[0]?.canal !== canal) return
   const a = j.e.avisosSom.shift()
@@ -47,7 +47,7 @@ export function contarSom(j, canal) {
 
 export const contarFade = (j, origem) => chamar(j, origem, 'FadeDoneInform', { FadeType: 1 })
 
-/** Vídeos primeiro, depois sons, até acabar ou a cena mudar. true se mudou. */
+/** Process videos before sounds until done or the scene changes. Return true on a scene change. */
 export function contarTudo(j) {
   const { trocas } = j
   for (let n = 0; ; n++) {
@@ -65,7 +65,7 @@ export function contarTudo(j) {
 export function contarVencidos(j, vencidos) {
   const { trocas } = j
   for (const { id, dono } of vencidos) {
-    if (!desligar(j.e, id)) continue // outro vencido do mesmo quadro o desligou
+    if (!desligar(j.e, id)) continue // another timer expiring this frame disabled it
     chamar(j, dono, 'TimerExpiredInform', { TimerId: id })
     if (j.trocas !== trocas) return
   }

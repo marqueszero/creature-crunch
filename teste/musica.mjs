@@ -1,6 +1,7 @@
-// Um som sem fim soa uma vez só. O roteiro de 1996 pede de novo a música do laboratório a quem viu a abertura inteira, e o
-// rangido do trampolim a quem sobe outra vez: soavam em dobro, desencontrados. E parar uma vez tem de calar de verdade.
-//   node teste/musica.mjs        ~2 s; sai com 1 se algum som sem fim dobrar ou sobrar (LINGUA=en também)
+// Play each infinite sound only once. The original script requests Lab music again after the full intro and
+// repeats the diving board creak on a second climb. Both could overlap out of sync. A
+// single stop must silence them.
+//   node teste/musica.mjs    About 2 s. Exit 1 for duplicate or lingering loops. Also supports LINGUA=en.
 import { criarJogo } from '../motor/jogo.js'
 import { copia } from '../motor/estado.js'
 import { abrirPacote, json, PARTIDA_1996 } from './pacote.mjs'
@@ -12,7 +13,7 @@ const atender = j => { for (let p; (p = j.pedido()) && p.tipo !== 'fim';) j.resp
 const semFim = j => j.vozes().filter(v => v.voltas === 0).map(v => `${v.cena ?? 'geral'}/${v.arquivo}`)
 const dobrados = j => { const nomes = semFim(j); return [...new Set(nomes.filter((n, i) => nomes.indexOf(n) !== i))] }
 
-// 1. a partida, com a abertura vista inteira: cada quadro e cada clique
+// 1. Check every frame and click of the playthrough including the full intro.
 let naPiscina, noLab
 {
   const j = criarJogo({ ...pacote, semente }), achados = new Map()
@@ -31,7 +32,8 @@ let naPiscina, noLab
   console.log(`partida: ${j.estado().quadros} quadros${achados.size ? '' : ', nenhum som sem fim em dobro'}`)
 }
 
-// 2. o trampolim: pular assim que o cursor volta deixa o rangido no ar; subir de novo não pode dobrá-lo, e o pulo seguinte cala tudo
+// 2. Jumping as soon as the cursor returns leaves the board creaking. Climbing again must keep a single loop
+// and the next jump must silence it.
 {
   const j = criarJogo(pacote), anda = n => { while (n--) { j.avancar(); atender(j) } }, livre = () => { for (let n = 0; !j.livre() && n < 3000; n++) anda(1) }
   const rangido = () => j.estado().som.ondas.filter(o => o.som.cena === 'Pool' && o.som.arquivo === 'WESLEY' && o.som.clipe === 13).length
@@ -46,7 +48,7 @@ let naPiscina, noLab
   console.log('trampolim: jogado')
 }
 
-// 3. save antigo, com os dois canais no ar: abre com um só
+// 3. Load an old save with two active channels and expect only one.
 {
   const antigo = JSON.parse(noLab), { ondas } = antigo.som, onda = ondas.find(o => o.voltas === 0 && !o.com)
   antigo.som.ondas = ondas.filter(o => o === onda || o.voltas !== 0 || o.som.arquivo !== onda.som.arquivo || o.som.clipe !== onda.som.clipe)
@@ -62,7 +64,7 @@ let naPiscina, noLab
   console.log('save antigo: aberto')
 }
 
-// 4. as ordens de som, uma a uma, num roteiro de brinquedo: cada tecla cumpre as suas
+// 4. Exercise individual sound commands with a small script assigning commands to each key.
 {
   const som = clipe => ({ som: { cena: 'Sala', arquivo: 'S', clipe } }), canal = nome => ({ de: 'cena', nome }), LONGO = som(0), CURTO = som(1), JA = { AfterVideoChannel: -1, AfterAudioChannel: -1 }
   const toca = (Audio, para, mais = {}) => ({ c: 'PlayAudio', args: { Audio, MilliSecDelay: 0, Loops: Audio === LONGO ? 0 : 1, ...JA, ...mais }, para: canal(para) })
@@ -72,14 +74,14 @@ let naPiscina, noLab
     s: [{ c: 'StopAudio', args: { Audio: LONGO, ...JA } }], e: [{ c: 'EndAudioLoop', args: { Audio: LONGO, ...JA } }],
     1: [{ c: 'StopAudioChannel', args: { Channel: canal('c1'), ...JA } }], 2: [{ c: 'StopAudioChannel', args: { Channel: canal('c2'), ...JA } }],
     3: [{ c: 'EndAudioChannelLoop', args: { Channel: canal('c2'), ...JA } }],
-    w: [toca(CURTO, 'c3', { AfterAudioChannel: canal('c2') })], // espera o fim do segundo canal
-    r: [{ c: 'StopAudio', args: { Audio: LONGO, ...JA } }, toca(LONGO, 'c1')], // para e recomeça, na mesma rotina
+    w: [toca(CURTO, 'c3', { AfterAudioChannel: canal('c2') })], // wait for the second channel to finish
+    r: [{ c: 'StopAudio', args: { Audio: LONGO, ...JA } }, toca(LONGO, 'c1')], // stop and restart in the same routine
   }
   const comandos = Object.entries(teclas).flatMap(([t, faz]) => [{ c: 'IfEqual', args: { Test1: { de: 'rotina', nome: 'Key' }, Test2: t.charCodeAt(0) } }, ...faz, { c: 'EndIf' }])
   const roteiro = { nome: 'brinquedo', inicial: 'Sala', aventura: { variaveis: [], rotinas: {} }, cenas: { Sala: {
     fundo: null, toques: {}, atores: [], variaveis: ['c1', 'c2', 'c3'].map(nome => ({ nome, tipo: 'canal', valor: -1 })), rotinas: { KeyInputInform: { parametros: [{ nome: 'Key' }], locais: [], comandos } } } } }
   const midia = { global: { sons: {} }, cenas: { Sala: { desenhos: [], videos: {}, sons: { S: [{ arquivo: 'longo', taxa: 22050, amostras: 4 * 22050 }, { arquivo: 'curto', taxa: 22050, amostras: 2 * 22050 }] } } } }
-  /** Joga «a 24 b 24 s»: letra é tecla, número é quantos quadros andar. Devolve o que soa. */
+  /** Play sequences like "a 24 b 24 s". Letters press keys and numbers advance frames. Return the playing sounds. */
   const joga = (partitura, j = criarJogo({ roteiro, midia, cobre: () => false })) => {
     if (!j.estado().cena) j.iniciar()
     for (const passo of partitura.split(' ')) if (/^\d\d+$/.test(passo)) for (let q = +passo; q--;) { j.avancar(); if (dobrados(j).length) exige(false, `«${partitura}»: em dobro no quadro ${j.estado().quadros}`), q = 0 } else j.tecla(passo.charCodeAt(0))
@@ -95,7 +97,7 @@ let naPiscina, noLab
     ['a 24 d 12 1 12', 'longo', 'o que tem hora para começar não morre com o que tocava antes'], ['a 24 d 48 1 12', '', 'e, já começado, para junto'],
     ['a 24 n 12', 'longo+curto', 'o seguinte da fila ainda não conta'], ['a 24 n 12 1 48', 'longo', 'e começa na hora dele'], ['a 24 n 96 2', '', 'e para junto depois de começar'],
   ]) { const deu = soa(joga(partitura)); exige(deu === quer, `«${partitura}», ${porque}: soa «${deu}», devia «${quer}»`) }
-  // sem recomeçar: a voz é a mesma antes e depois do segundo pedido, e a volta encerrada acaba na emenda do que se ouve
+  // keep the same voice across both requests without restarting. End the loop at the audible cycle boundary.
   const j = joga('a 24'), antes = JSON.stringify(j.vozes()); joga('b 24', j)
   exige(JSON.stringify(j.vozes()) === antes, 'o segundo pedido mexeu no que tocava')
   joga('3', j); const [v] = j.vozes(); exige(j.vozes().length === 1 && v.voltas === 1 && v.inicioMs === 0, `encerrar pelo segundo canal: ${JSON.stringify(j.vozes())}`)

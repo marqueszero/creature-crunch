@@ -1,4 +1,6 @@
-"""As peças continuadas de uma sala em folha própria para o ampliador (mesmo encaixe do amplo_folhas). Uso: lados_folhas.py SAIDA cena|pasta …  → SAIDA/<pasta>-pecas-NN.png e .json"""
+"""Pack each room's extended sprites on dedicated upscaling sheets as in amplo_folhas.
+  lados_folhas.py OUTPUT scene|folder …
+Write OUTPUT/<folder>-pecas-NN.png and matching JSON."""
 import sys, os, json
 import numpy as np
 from PIL import Image
@@ -7,7 +9,8 @@ from amplo_folhas import M, cor_da_folha, encaixa, sobre
 import desenha, lados_pecas
 E0, D1 = lados_pecas.E0, lados_pecas.D1
 def moldura(c, i):
-    """A peça com folga em volta; onde ela sai do quadro largo, a beira continua folga adentro, para o ampliador não inventar um fim."""
+    """Pad the sprite. At wide frame cuts, extend the edge into the padding so the upscaler
+    will not invent an ending."""
     im, x, y = lados_pecas.estende(c, i); o = desenha.emoldura(im, M); e = np.pad(im, ((M, M), (M, M), (0, 0)), mode='edge'); h, w = im.shape[:2]
     if x <= E0: o[:, :M] = e[:, :M]
     if x + w >= D1: o[:, -M:] = e[:, -M:]

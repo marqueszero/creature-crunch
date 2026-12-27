@@ -1,15 +1,16 @@
-// Programa do Cloudflare (Workers) na frente do endereço público. Com o servidor de casa de pé, tudo segue o caminho comum (a memória do Cloudflare e, atrás dela, o servidor).
-// Se ele não responde, erra ou não tem o arquivo, quem responde é a cópia completa guardada junto com este programa (arquivos estáticos do Workers, em ASSETS).
-// A cópia não vai na frente porque o arquivo parado do Cloudflare é lento quando ninguém o pediu há pouco (medido: a mesma partida em 27 a 45 s, contra 9 s pelo caminho comum).
-// O envio não está neste repositório. Ele precisa pôr: os arquivos nos mesmos caminhos do site; cada .bin em pedaços, /partes<caminho>/<n>; e bins.js, com { caminho: [bytes, tamanho do pedaço, carimbo] }.
-import { BINS } from './bins.js' // caminho: [bytes, tamanho da parte, carimbo]
-const OFICIAL = 'creaturecrunch.x9kqz.uk', ESPERA = 5000, DESCANSO = 20000 // ms: quanto se espera a casa começar a responder; quanto tempo se vai direto à cópia depois de ela falhar
-const COMUNS = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'strict-transport-security': 'max-age=31536000' } // a página leva mais (a política de conteúdo de web/Caddyfile.exemplo), num arquivo _headers
+// This Cloudflare Worker normally serves from cache backed by the origin. On timeout, error or missing file,
+// fall back to a complete static copy in ASSETS. A cold static copy took 27–45 s for the same playthrough
+// versus 9 s on the normal path (23 Dec).
+// Deploy static files at the site's paths, split each .bin into /partes<path>/<n> and supply bins.js mapping
+// each path to [bytes, chunk size, version tag].
+import { BINS } from './bins.js' // path → [bytes, chunk size, version tag]
+const OFICIAL = 'creaturecrunch.x9kqz.uk', ESPERA = 5000, DESCANSO = 20000 // milliseconds to wait for the origin, then time to use the fallback directly after a failure
+const COMUNS = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'strict-transport-security': 'max-age=31536000' } // HTML also needs a content policy in _headers. See the Caddy example.
 let foraAte = 0
 export default {
   async fetch(pedido, env, ctx) {
     ctx.passThroughOnException()
-    const u = new URL(pedido.url), prova = u.hostname !== OFICIAL // o endereço de prova joga a mesma versão; com o cookie `casa=fora`, finge que a casa caiu
+    const u = new URL(pedido.url), prova = u.hostname !== OFICIAL // the test host serves the same build. The `casa=fora` cookie simulates an origin outage.
     if (u.protocol === 'http:') return Response.redirect(Object.assign(new URL(u), { protocol: 'https:' }), 301)
     if (u.pathname === '/pais') return new Response(`self.PAIS="${pedido.cf?.country ?? ''}"`, { headers: { ...COMUNS, 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store' } })
     if (!['GET', 'HEAD'].includes(pedido.method)) return new Response(null, { status: 405, headers: COMUNS })
@@ -21,14 +22,20 @@ export default {
     return prova ? semBuscador(c.status === 404 && r ? r : c) : c.status === 404 && r ? r : c
   },
 }
-/** O endereço de prova é o mesmo jogo: só o oficial aparece nos buscadores. */
+/** Keep the test copy out of search results so only the official site is indexed. */
 function semBuscador(r) { const s = new Response(r.body, r); s.headers.set('x-robots-tag', 'noindex'); return s }
-/** A resposta da casa, ou null se ela não começou a responder a tempo. O prazo vale só até o começo: arquivo grande em rede lenta não é cortado. */
+/**
+ * Return the origin response or null on timeout. Time only the initial response so large transfers on slow
+ * connections can finish.
+ */
 async function daCasa(pedido) {
   const desistir = new AbortController(), prazo = setTimeout(() => desistir.abort(), ESPERA)
   try { return await fetch(pedido, { signal: desistir.signal }) } catch { return null } finally { clearTimeout(prazo) }
 }
-/** Arquivo parado sai direto; desenho (`.bin`) mora em partes, porque o Cloudflare não manda trecho de arquivo parado nem aceita um acima de 25 MB. */
+/**
+ * Serve static files directly. Split art files (.bin) because static hosting here lacks range responses and
+ * limits files to 25 MB.
+ */
 async function daCopia(pedido, u, env, ctx) {
   const [n, PARTE, marca] = BINS[u.pathname] ?? []
   if (!n) return env.ASSETS.fetch(pedido)
@@ -53,7 +60,7 @@ async function daCopia(pedido, u, env, ctx) {
         const w = writable.getWriter(); await w.write(new Uint8Array(await p.arrayBuffer(), a, b - a)); w.releaseLock()
       }
       await writable.close()
-    } catch (erro) { await writable.abort(erro).catch(() => {}) } // a página vê que faltou e pede de onde parou
+    } catch (erro) { await writable.abort(erro).catch(() => {}) } // the client detects the short read and resumes from the last byte
   })())
   return new Response(readable, { status: trecho ? 206 : 200, headers: cabeca })
 }

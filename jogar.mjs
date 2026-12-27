@@ -1,4 +1,4 @@
-// npm start [-- porta]: abre o jogo completo, que vem em jogo/ (ou o que você converteu do seu disco, em dados/).
+// Run npm start [-- port] to open the bundled game in jogo/ or your own disc conversion in dados/.
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { PACOTE_LIDO } from './conversor/pastas.mjs'

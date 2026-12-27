@@ -1,4 +1,6 @@
-"""As salas largas, uma função por cenário. Uso: lados_salas.py SAIDA [pasta …]  → SAIDA/<pasta>.png (854×480)"""
+"""One function per wide room background.
+  lados_salas.py OUTPUT [folder …]
+Write OUTPUT/<folder>.png at 854×480."""
 import sys, os
 import numpy as np
 from multiprocessing import Pool
@@ -6,24 +8,24 @@ from lados_base import *
 import lados_madeira
 from lados_saguao import foyer
 
-def risco(p, q, w=2.4): return [(p[0], p[1] - w), (q[0], q[1] - w), (q[0], q[1] + w), (p[0], p[1] + w)]   # faixa em volta de uma junta, para a tinta não sair dali
+def risco(p, q, w=2.4): return [(p[0], p[1] - w), (q[0], q[1] - w), (q[0], q[1] + w), (p[0], p[1] + w)]   # confine the paint to a band around the joint
 
 def bathroom(s):
-    # ---------- esquerda
+    # ---------- left
     chao = s.reta((2, 449.5), (14, 447.5)); chao = linha((0, float(chao(0))), (14, float(chao(0)) - 2.6))
     porta = [(12, 130), (100, 130), (100, 460), (12, 460)]; quadro = [(94, 120), (150, 120), (150, 480), (94, 480)]; cano = [(95, 0), (150, 0), (150, 120), (95, 0)]
     s.banda('e', 0, chao, sem=[porta, quadro, cano], alcance_y=50, semente=1, limpa=16, liso=7)
     s.pinta([s.faixa('e', chao, 484)], s.tecido('e', desl(chao, 2.5), 484, modo='segue', H=60, tom=False, alcance_y=20, semente=2, P=16, O=6, alc=110, sem=[risco((0, 464.8), (245, 444.6)), risco((5, 477), (131, 428)), [(-2, 440), (6, 440), (6, 484), (-2, 484)]]))
     azul = (86, 78, 190); s.pingos([(-14, 34, 13, -38), (-34, 88, 14, -35), (-68, 30, 12, -40), (-82, 118, 15, -28), (-52, 166, 14, -20), (-95, 214, 13, -12), (-30, 246, 13, -8), (-74, 292, 14, -4), (-98, 366, 13, 0), (-22, 344, 12, 0), (-60, 402, 13, 3)], azul, .5, 2.6)
     junta = (31, 24, 22); s.traco([(3, 464.8), (-112, 474.4)], 1.7, junta, 1, forca=.9, reto=True); s.traco([(-30, float(chao(-30)) + 1), (-74, 484)], 1.6, junta, .8, forca=.9, reto=True)
-    # ---------- direita
+    # ---------- right
     chao = s.reta((600, 403), (639, 402.6)); pia = [(500, 60), (636, 60), (636, 402), (500, 402)]
     s.banda('d', 0, chao, sem=[pia], alcance_y=60, semente=3, limpa=16, alc=230, liso=7); s.pinta([s.faixa('d', chao, 484)], s.tecido('d', desl(chao, 2.5), 484, modo='segue', H=90, tom=False, alcance_y=20, semente=4, P=16, O=6, alc=190, sem=[risco(*q) for q in (((245, 444.6), (640, 406)), ((405, 414.5), (614, 475.6)), ((483, 474.6), (640, 447.8)), ((561, 405.4), (640, 416)))]))
     s.pingos([(656, 42, 13, 20), (690, 96, 14, 14), (727, 38, 13, 18), (663, 158, 13, 10), (712, 196, 14, 8), (738, 264, 13, 6), (672, 288, 14, 6), (702, 352, 14, 8), (735, 384, 12, 8), (654, 372, 12, 8)], azul, .5, 2.6)
     for q, w in (([(638, 406.2), (682, 401.9)], 1.7), ([(638, 448.2), (754, 428.5)], 1.7), ([(638, 415.7), (754, 431.3)], 1.3)): s.traco(q, w, junta, 1, forca=.9, reto=True)
 
 def tabique(s, z, veio, claro, escuro, batente, risca=True):
-    """O corredor acaba num batente bem na beira do palco; dali para fora é a parede de um tabique, na sombra. Quem sobe a escada some por trás dele."""
+    """End the corridor at a jamb on the stage edge. A shaded partition beyond it hides anyone going upstairs."""
     s.pinta([s.ret(-114, -5, 2, 484)], z, 0)
     if risca:
         for p in ([(-30, -5), (-31, 90), (-27, 180), (-34, 260), (-33, 400)], [(-55, -5), (-53, 60), (-60, 130), (-58, 230), (-66, 300), (-64, 420)], [(-88, -5), (-90, 120), (-84, 210), (-92, 330), (-91, 420)]): s.traco(p, 1.9, veio, .8, .45, .75)
@@ -31,18 +33,18 @@ def tabique(s, z, veio, claro, escuro, batente, risca=True):
     s.pinta([s.ret(-13, -5, 2, 484)], s.campo(b, 3, 2)); s.pinta([s.ret(-13, -5, -9.4, 484)], s.campo(b * .64, 2, 1), .5); s.pinta([s.ret(-3, -5, 2, 484)], s.campo(np.minimum(b * 1.34, 255), 3, 2), .7)
 
 def hall_1(s):
-    # ---------- direita: a parede do corredor segue, com o veio que abre em leque
+    # ---------- right. Continue the corridor wall with its fan-shaped grain.
     rt, rb = s.reta((560, 383), (639, 402.5)), s.reta((560, 393), (639, 413)); veio = (128, 118, 84)
     s.banda('d', 0, rt, alcance_y=22, semente=1, limpa=14, liso=7)
     for p, w in (([(638.8, 302), (640.6, 326), (644, 370), (646.6, float(rt(646.6)))], 1.6), ([(655, -5), (657, 80), (662, 150), (668, 230), (676, 300), (680, 370), (682, float(rt(682)))], 1.9), ([(690, -5), (691, 60), (687, 120), (695, 180), (712, 230), (719, 300), (722, 372), (724, float(rt(724)))], 2.), ([(727, -5), (730, 90), (738, 190), (744, 280), (754, 340)], 2.1)): s.traco(p, w, veio, .7, .45, .75)
     s.pingos([(668, 60, 15, 2), (710, 130, 14, 3), (735, 40, 14, 0), (700, 300, 14, 3)], (232, 220, 160), .6, 4.4); s.pingos([(676, 180, 13, 2), (735, 250, 14, 2), (662, 330, 12, 2)], (176, 118, 58), .7, 3.6)
     s.banda('d', rt, rb, modo='estica', alc=150, inteiro=True, tom=False); s.banda('d', rb, 480, modo='segue', H=100, alcance_y=14, semente=6, P=32, O=11, tom=False, nitido=True, alc=130)
-    # ---------- esquerda: acaba a parede do corredor; a escada sobe por trás de um tabique, e é por ali que o Wesley some
+    # ---------- left. End the wall where the stairs rise behind the partition that hides Wesley.
     lt, lb = s.reta((2, 385), (80, 375)), s.reta((2, 400), (80, 388)); tom = np.array((.70, .66, .60))
     tabique(s, s.tecido('e', 0, lt, alcance_y=22, semente=7, limpa=14, liso=7) * tom, (84, 68, 40), (190, 165, 105), (120, 62, 32), (92, 88, 58))
 
 def cortina(s, lado, cor, x1=0, x0=-114, pregas=7, semente=3, escuro=.72, barra=None):
-    """Cortina do teto ao chão com a beira de dentro reta no fim do palco: esconde quem sai voando por ali."""
+    """Hang a floor-length curtain with a straight inner edge at the stage boundary to hide flying exits."""
     r = np.random.default_rng(semente); e, sg = (0, 1) if lado == 'e' else (640, -1); X = lambda u: e + sg * u; ys = np.linspace(-6, 486, 14); s.pinta([[(X(x1 + 2), -6), (X(x1 + 2), 486), (X(x0), 486), (X(x0), -6)]], s.campo(cor, 3, 3), 0)
     c = np.array(cor, float); q = np.r_[0, np.cumsum(r.uniform(.5, 1.6, pregas))]; us = x1 + (x0 - x1) * q / q[-1]
     for a, b in zip(us, us[1:]):
@@ -54,7 +56,8 @@ def cortina(s, lado, cor, x1=0, x0=-114, pregas=7, semente=3, escuro=.72, barra=
 def hall_2(s):
     s.usa([226]); tom = np.array((.74, .66, .62)); lt = linha((0, 384), (160, 364)); s.usa()
     tabique(s, s.tecido('e', 0, lt, alcance_y=22, semente=7, limpa=14, liso=7, sem=[[(112, 80), (165, 80), (165, 380), (112, 380)]]) * tom, None, (214, 176, 98), (128, 62, 30), (74, 76, 70), False)
-    # ---------- direita: a parede segue; rodapé, faixa de flores e passadeira vêm do desenho que está sempre na cena
+    # ---------- right. Extend the wall and take the baseboard, floral border and runner
+    # from the permanent sprite.
     s.usa([226])
     a, b, c, d = linha((480, 355.4), (640, 397.4)), linha((480, 359.3), (640, 406.2)), linha((480, 367), (640, 429.8)), linha((480, 372.4), (640, 450.2))
     janela = [[(495, 62), (627, 55), (627, 400), (495, 400)], [(480, -5), (568, -5), (480, 160)]]; lisa = s.tecido('d', 0, a, liso=7, sem=janela, alc=160, perto=30, grao=3.); s.pinta([s.faixa('d', 0, a)], lisa)
@@ -79,10 +82,10 @@ def hall_3(s):
     for g in (a, desl(b, .6)): s.traco([(638, float(g(638))), (752, float(g(752)))], 1.5, (120, 22, 24), 1., reto=True)
 
 def bedroom(s):
-    # ---------- esquerda: cortina; o abajur e o relógio saem voando por trás dela
+    # ---------- left. The lamp and clock fly behind the curtain.
     from lados_saguao import pano, bando
     s.PANO = tuple(np.array(c, float) for c in ((146, 160, 206), (92, 104, 162), (70, 80, 130))); s.pinta([s.ret(-114, -5, 2, 484)], s.campo((66, 74, 120), 2, 2), 0); pano(s, 'e', 60, 12, (66, 74, 120)); s.traco([(-.8, 30), (-.8, 484)], 2.4, s.campo(s.PANO[1], 2, 1), 1, reto=True); bando(s, 'e', 60)
-    # ---------- direita
+    # ---------- right
     f = s.reta((604, 420), (639, 427)); s.banda('d', 0, f, alcance_y=40, semente=2, limpa=16, liso=7, sem=[[(400, 175), (606, 175), (606, 430), (400, 430)], [(540, -5), (640, -5), (640, 118), (596, 100), (598, 40)]], alc=230)
     s.banda('d', f, 480, modo='segue', H=60, alcance_y=14, semente=3, limpa=18, liso=7, alc=34, P=12); s.traco([(638, float(f(638))), (752, float(f(752)))], 1.6, (206, 150, 170), 1., reto=True, forca=.5)
     s.pingos([(662, 150, 14, 0), (706, 190, 15, 0), (735, 150, 13, 0), (690, 290, 14, 0), (724, 350, 14, 0), (655, 330, 13, 0)], (168, 196, 240), .7, 2.8); s.pingos([(664, 452, 12, 118), (700, 446, 13, 118), (726, 470, 13, 118), (684, 474, 12, 118)], (226, 128, 128), .7, 2.6)
@@ -93,7 +96,7 @@ def bedroom(s):
     for p in ([(636, 26), (656, 32), (676, 42), (690, 50)], [(636, 4), (660, 12), (691, 24)], [(660, -5), (692, 6)]): s.traco(p, 1.8, ouro, .8, forca=.8)
 
 def montante(s, lado, larg, cor, y0=-6, y1=486, luz=1.5, sombra=.7):
-    """Montante escuro em primeiro plano, com a aresta de dentro na beira do palco."""
+    """Dark foreground post with its inner edge at the stage boundary."""
     e, sg = (0, -1) if lado == 'e' else (640, 1); X = lambda u: e + sg * u; c = np.array(cor, float); r = lambda a, b: [(X(a), y0), (X(b), y0), (X(b), y1), (X(a), y1)]
     s.sombra(np.array(r(larg, larg + 9), float), sombra, 2.5); s.pinta([r(-2, larg)], s.campo(c, 2.4, 2)); s.pinta([r(larg * .12, larg * .34)], s.campo(np.minimum(c * luz, 255), 2.4, 2), 1.2, .55); s.pinta([r(larg - 1.6, larg)], s.campo(c * .55, 1, 1), .4)
 
@@ -116,7 +119,8 @@ def hall_closet(s):
     for p in ([(-26, -5), (-28, 70), (-23, 150), (-29, 240), (-27, 409)], [(-55, -5), (-52, 90), (-60, 150), (-58, 260), (-63, 413)], [(-84, -5), (-88, 120), (-82, 200), (-86, 300), (-85, 416)]): s.traco(p, 2.4, veio, .8, .5, .6)
     s.pingos([(-42, 60, 16, 0), (-70, 110, 16, 0), (-98, 50, 15, 0), (-40, 330, 16, 0), (-74, 350, 15, 0)], (126, 158, 186), .7, 4)
     s.sombra([(-26, 190), (0, 190), (0, 458), (-26, 462)], .8, 3); s.pinta([[(2, 191.4), (-13, 189.4), (-13, 458), (2, 456)]], s.campo(preto, 1.6, 1))
-    # ---------- direita: a mesma parede na sombra, o montante do armário e uma caixa de papelão que esconde pista, carros e helicóptero
+    # ---------- right. Repeat the wall in shadow and add the closet post and a cardboard box hiding the
+    # track, cars and helicopter.
     v = lambda f: (lambda x: f(640 - np.asarray(x, float))); t = np.array((.72, .70, .74)); s.pinta([s.ret(638, -5, 754, 484)], z[:, ::-1] * t, 0); s.pinta([s.faixa('d', v(rod), v(chao))], s.campo(preto, 1.6, 1)); s.pinta([s.faixa('d', v(chao), 484)], areia[:, ::-1] * .9)
     for p in ([(676, -5), (679, 90), (673, 190), (680, 300), (677, 420)], [(708, -5), (704, 110), (713, 210), (709, 330)], [(735, -5), (738, 120), (731, 230), (736, 360)]): s.traco(p, 2.4, np.array(veio) * t, .8, .5, .6)
     s.pingos([(692, 70, 16, 0), (722, 150, 16, 0), (694, 240, 15, 0), (724, 300, 15, 0)], np.array((126, 158, 186)) * t, .7, 4)
@@ -125,14 +129,14 @@ def hall_closet(s):
     s.traco([(640, 352), (754, 344)], 2.2, lin, 1, reto=True); s.traco([(640, 370), (754, 361)], 1.8, lin, 1, reto=True); s.traco([(640.6, 350), (640.6, 486)], 2.2, lin, 1, reto=True); s.traco([(700, 348), (701, 365)], 1.6, lin, 1, reto=True); s.pinta([[(692, 365.8), (712, 364.2), (712, 392), (707, 389), (702, 394), (697, 390), (692, 393)]], s.campo(pap * 1.16, 4, 2)); s.pingos([(664, 410, 16, 80), (672, 436, 12, 84), (728, 420, 15, 82), (690, 460, 14, 86)], pap * .7, .7, 2.4)
 
 def folha_de_porta(s, lado, cor, veio, semente=4):
-    """Armário visto de fora: a folha da porta aberta, na sombra, com a aresta na beira do palco."""
+    """View the closet from outside with its open door in shadow at the stage edge."""
     r = np.random.default_rng(semente); e, sg = (0, -1) if lado == 'e' else (640, 1); X = lambda u: e + sg * u; c = np.array(cor, float); q = lambda a, b, y0, y1: [(X(a), y0), (X(b), y0), (X(b), y1), (X(a), y1)]
     s.pinta([q(-2, 114, -6, 486)], s.campo(c, 2.6, 3), 0)
     for a, b, g in ((22, 114, 26), (3, 20, 5)):
         for u in np.arange(a + 5, b, g if g < 20 else 13):
             y0 = -10 + r.uniform(0, 60)
             while y0 < 480: y1 = y0 + r.uniform(90, 220); k = r.uniform(-3, 3); s.traco([(X(u + k * np.sin(y / 60) + r.normal(0, .5)), y) for y in np.linspace(y0, y1, 5)], r.uniform(1.1, 1.8), veio, .3, .45, .5); y0 = y1 + r.uniform(10, 50)
-    for y0, y1 in ((-20, 214), (244, 500)):                 # dois almofadados rebaixados
+    for y0, y1 in ((-20, 214), (244, 500)):                 # two recessed panels
         s.pinta([q(24, 114, y0, y1)], s.campo(c * .8, 2.4, 3), .5); s.pinta([q(24, 29, y0, y1)], s.campo(c * .55, 2, 1), .7)
         for a, k in ((y0, .55), (y1 - 5, 1.35)): s.pinta([q(24, 114, a, a + 5)], s.campo(np.minimum(c * k, 255), 2, 1), .7)
         for u in (40, 57, 78, 99): s.traco([(X(u + r.normal(0, 1.5)), y) for y in np.linspace(max(y0, -8) + 14, min(y1, 488) - 14, 6)], 1.5, veio, .3, .45, .45)
@@ -146,7 +150,7 @@ def bedroom_2(s):
     s.pinta([s.faixa('e', a, b)], s.campo(s.cor(20, 374), 3, 2)); s.pinta([s.faixa('e', b, 484)], s.tecido('e', b, 480, modo='segue', H=140, alcance_y=20, P=28, semente=2, alc=158, tom=False))
     a, b = s.reta((630, 367), (639, 368)), s.reta((630, 381), (639, 382)); a, b = linha((0, float(a(640)) - 64), (640, float(a(640)))), linha((0, float(b(640)) - 70), (640, float(b(640)))); portal = [(544, 178), (634, 178), (634, 386), (544, 386)]
     s.pinta([s.ret(638, -5, 754, 484)], s.tecido('d', 0, a, sem=[portal, [(478, -5), (640, -5), (640, 20), (600, 40), (478, 70)]], alcance_y=26, P=28, semente=3, alc=158, resto=.7), 0); s.pinta([s.faixa('d', a, b)], s.campo(s.cor(637, 375, 1), 3, 2)); s.pinta([s.faixa('d', b, 484)], s.tecido('d', b, 480, modo='segue', H=110, alcance_y=20, P=28, semente=4, alc=158, tom=False))
-    # viga em pé, da mesma madeira das do teto: as plumas do travesseiro e o tripé saem por trás dela
+    # hide the escaping pillow feathers and tripod behind a post matching the ceiling beams
     pau = s.cor(505, 40, 1); montante(s, 'd', 24, pau * 1.05, luz=1.35); v = (88, 104, 70)
     for u, k in ((7, 2), (13, 1.5), (19, 2.4)):
         for y0, y1 in ((-8, 130 + 9 * u), (150 + 9 * u, 486)): s.traco([(640 + u + k * np.sin(y / 40 + u), y) for y in np.linspace(y0, y1, 9)], 1.5, v, .4, .45, .8)
@@ -154,13 +158,14 @@ def bedroom_2(s):
 def library(s):
     L = [s.reta(p, q) for p, q in (((2, 27), (60, 38)), ((2, 63), (62, 75)), ((2, 70), (80, 82)), ((2, 110), (62, 118)), ((2, 116), (80, 125)), ((2, 149), (62, 155)), ((2, 155), (80, 162)), ((2, 191), (62, 196)), ((2, 197), (80, 203)), ((2, 231), (62, 235)), ((2, 237), (80, 243)), ((2, 275), (62, 278)), ((2, 285.4), (62, 288)), ((2, 316), (62, 318)), ((2, 322), (80, 324)), ((2, 346), (62, 349)))] + [cte(378), cte(480)]
     s.pinta([s.ret(-114, -5, 2, 484)], s.fluxo('e', L, alc=62, perto=25, semente=1, P=14, O=5, limpa=20), 0); s.pinta([s.ret(-114, 379, 2, 484)], s.campo(s.cor(22, 446, 6), 2., 1.2))
-    az = s.campo((55, 66, 103), 2.5, 2)                       # os veios do assoalho saem de onde 1996 os corta e acabam em ponta, longos como os de lá
+    az = s.campo((55, 66, 103), 2.5, 2)                       # extend the clipped floorboard grain into long tapered lines like the originals
     for w, L in ((.9, [(3, 387.6), (-14, 387.4), (-38, 388.2), (-63, 387.6)]), (1., [(3, 391.6), (-10, 391.8), (-27, 391.2)]), (.8, [(3, 394.4), (-20, 395), (-49, 396.2), (-80, 395.4), (-112, 396)]), (.9, [(3, 405.4), (-13, 404.6), (-34, 404), (-52, 404.6)]), (1.6, [(3, 409.9), (-17, 411), (-41, 411.4), (-70, 409.6), (-96, 409.4), (-116, 410.2)]), (1.1, [(3, 418.2), (-22, 419.2), (-48, 421), (-71, 420.4), (-90, 418.6)]), (1.7, [(3, 424.8), (-15, 425), (-33, 426.4), (-45, 428.4), (-35, 430.6), (-16, 431.6), (3, 431.4)]), (1.3, [(3, 438.9), (-24, 439.6), (-52, 438.4), (-83, 440), (-116, 439.4)]), (1.8, [(3, 451.2), (-20, 451.6), (-46, 450), (-72, 450.6), (-116, 453)]), (1.1, [(3, 475.8), (-18, 474.6), (-40, 471), (-66, 470), (-92, 472)]), (1.2, [(3, 477.4), (-26, 477.6), (-58, 476.4), (-90, 478), (-116, 477)]),
                  (1.3, [(-70, 401.6), (-88, 400.6), (-104, 401.4)]), (1.5, [(-62, 429.8), (-84, 430.8), (-116, 428.6)]), (1.6, [(-26, 461.4), (-43, 460), (-63, 461.6)]), (1.1, [(-74, 462.6), (-94, 463.6), (-116, 462.4)]), (1.4, [(-20, 444.8), (-31, 444.2), (-42, 445)])): s.traco(L, w, az, .5 if L[0][0] == 3 else .1, .3, .85)
     R = [s.reta(p, q) for p, q in (((582, 38), (638, 23)), ((582, 45), (638, 32)), ((582, 83), (638, 72)), ((582, 90), (638, 79)), ((582, 135), (638, 128)), ((582, 143), (638, 135)), ((582, 181), (638, 175)), ((582, 189), (638, 182)), ((582, 226), (638, 222)), ((582, 234), (638, 229)), ((582, 273), (638, 270)), ((582, 279), (638, 276)), ((582, 317), (638, 316)), ((582, 324), (638, 323)), ((582, 357), (638, 359)), ((540, 389), (638, 396)))] + [cte(447), cte(468), cte(484)]
     s.pinta([s.ret(638, -5, 754, 484)], s.fluxo('d', R, alc=58, perto=25, semente=3, P=14, O=5), 0)
     s.iguala('e'); s.iguala('d', 0, 380)
-    # a estante baixa, que a borda cortava: o livro vermelho acaba e o montante de cá sobe até a ponta do arco, na altura do de lá
+    # complete the clipped low bookcase. Finish the red book and raise the near post to the arch tip at the
+    # height of the far post.
     preto = (8, 6, 6); s.sombra(np.array([(653, 330), (664, 338), (666, 484), (653, 484)], float), .62, 3)
     s.pinta([[(638, 309.4), (647.6, 311.4), (650, 330), (650, 400), (638, 400)]], s.campo((180, 50, 38), .5, .3), .4); s.traco([(637, 309.2), (647.6, 311.4), (650, 330)], 1.7, preto, 1, reto=True)
     pau, esc = s.cor(605, 405, 1), np.array((143, 127, 84)); s.pinta([[(640.6, 486), (640.6, 321), (644, 319), (650, 321.4), (653, 328), (653.4, 486)]], s.campo(esc, 2, 2), .4); s.pinta([[(640.6, 486), (640.6, 321), (643.6, 319.4), (643.8, 486)]], s.campo(esc * .72, 2, 2), .4)
@@ -186,7 +191,7 @@ def dining_room(s):
     s.pinta([s.ret(638, -5, 754, 484)], s.tecido('d', 0, a, sem=[porta], alc=158, liso=8, limpa=16, alcance_y=70, semente=3), 0); s.pinta([s.faixa('d', a, b)], s.campo(s.cor(620, 379, 1), 3, 2)); s.pinta([s.faixa('d', b, 484)], s.tecido('d', b, 484, modo='segue', H=100, alc=158, liso=9, limpa=12, P=14, alcance_y=40, semente=4))
     for p, w in (([(638, 404), (680, 408), (754, 420)], 2), ([(638, 426), (690, 432), (754, 446)], 2.2), ([(638, 451), (700, 462), (754, 468)], 2)): s.traco(p, w, rx, .7, .5, .75)
     s.pingos([(728, 60, 14, 0), (738, 180, 13, 0), (730, 300, 13, 0)], (142, 134, 118), .7, 3.2)
-    # fuste de coluna como a da direita, em primeiro plano: o carro do guarda some por trás dele
+    # foreground column shaft matching the one on the right. The guard's car disappears behind it.
     pedra = np.array((131, 122, 103)); s.sombra(s.ret(-58, -5, -48, 484), .75, 3); s.pinta([s.ret(-49, -5, 2, 484)], s.campo(pedra, 1.6, 1.2), .4)
     for u, w in ((49, 3), (37.5, 1.6), (24.5, 1.6), (11.5, 1.6), (.6, 2.4)): s.traco([(-u, -6), (-u, 486)], w, (12, 12, 12), 1, reto=True)
 
@@ -196,7 +201,7 @@ def kitchen(s):
     a, b = s.reta((595, 384), (638, 384)), s.reta((585, 412), (638, 419)); porta = [(478, -5), (606, -5), (478, 100), (478, 484), (592, 484), (592, 300), (572, 60)]
     s.pinta([s.ret(638, -5, 754, 484)], s.tecido('d', 0, a, sem=[[(478, -5), (606, -5), (572, 40), (592, 390), (478, 390)]], alc=158, liso=8, limpa=14, P=16, alcance_y=70, semente=2), 0); s.pinta([s.faixa('d', a, b)], s.campo(s.cor(625, 400, 4), 2.6, 1.6)); s.pinta([s.faixa('d', b, 484)], s.tecido('d', b, 484, modo='segue', H=80, alc=158, liso=8, limpa=10, P=14, alcance_y=40, semente=3)); lin = (228, 220, 166)
     for p in ([(638, 446.8), (754, 447.4)], [(638, 461), (700, 484)], [(638, 457.6), (708, 484)], [(676, 425), (754, 452)]): s.traco(p, 1.5, lin, 1, forca=.7, reto=True); s.pingos([(676, 100, 11, 0), (712, 210, 12, 0), (690, 320, 11, 0)], (196, 204, 120), .6, 2.4)
-    # canto de um balcão baixo, igual ao da esquerda, em primeiro plano: a tigela do gato escorrega para trás dele
+    # foreground corner of a low counter like the one on the left. The cat's bowl slides behind it.
     pau, tampo = s.cor(625, 400, 4) * 0 + np.array((151, 139, 96)), np.array((30, 28, 32)); s.sombra([(640, 372), (754, 364), (754, 484), (640, 484)], .85, 5); s.pinta([[(638, 392), (754, 384), (754, 484), (638, 484)]], s.campo(pau, 2, 1.6), .4); s.pinta([[(638, 381), (754, 372), (754, 384), (638, 393)]], s.campo(tampo, 1.6, 1), .4)
     s.traco([(638, 381), (754, 372)], 2.2, (6, 6, 8), 1, reto=True); s.traco([(638, 393), (754, 384)], 2., (6, 6, 8), 1, reto=True); s.traco([(640.6, 380), (640.6, 486)], 2.2, (6, 6, 8), 1, reto=True)
 
@@ -209,10 +214,11 @@ def ante_room(s):
     s.pinta([s.ret(638, -5, 754, 484)], s.tecido('d', 215, R[0], sem=[[(478, -5), (640, -5), (640, 222), (478, 205)]], alc=158, liso=8, limpa=22, P=14, alcance_y=60, semente=4), 0); s.pinta([s.faixa('d', R[0], 484)], s.fluxo('d', R, alc=90, semente=5)); s.pinta([s.faixa('d', R[3], 484)], s.tecido('d', R[3], 484, modo='segue', H=70, P=34, O=9, alcance_y=2, alc=158, tom=False, semente=6))
     s.usa(JANELAS); s.copia([(497, -60), (614, -60), (614, 222), (520, 206), (497, 206)], 141, 48, 1, .855); s.usa()
     s.iguala('e', 150, 418); s.iguala('d', 226, 400); lados_madeira.alto(s); lados_madeira.voluta(s); lados_madeira.coluna(s)
-    s.pinta([[(-9.4, 461), (3, 460.4), (3, 484), (-9.4, 484)]], s.campo(s.cor(14, 463, 1), 2, 1), .5); lar = s.campo((176, 88, 42), 4, 2); s.traco([(-13, 471.2), (-7, 473), (-2, 472), (3, 470.4)], 2.3, lar, .8); s.traco([(-6, 472.8), (-1, 473), (3, 474.6)], 1.8, lar, .7)   # os dois riscos do tapete que a borda corta
+    s.pinta([[(-9.4, 461), (3, 460.4), (3, 484), (-9.4, 484)]], s.campo(s.cor(14, 463, 1), 2, 1), .5); lar = s.campo((176, 88, 42), 4, 2); s.traco([(-13, 471.2), (-7, 473), (-2, 472), (3, 470.4)], 2.3, lar, .8); s.traco([(-6, 472.8), (-1, 473), (3, 474.6)], 1.8, lar, .7)   # two rug lines clipped by the edge
 
 def grao(s, x0, y0, x1, y1, lim=9., P=(9, 14)):
-    """O grão de 1996 (só o miúdo, sem o tom) tirado dos trechos limpos deste retângulo do miolo e espalhado pelas laterais. Imagem 480×854 em volta de zero."""
+    """Sample fine 1996 grain without the base tone from clean parts of this center rectangle. Spread across
+    the sides as a zero-centered 480×854 image."""
     f = s.F[y0:y1, x0:x1]; g = np.stack([ndi.gaussian_filter(f[..., k], 3) for k in range(3)], -1); m = np.stack([ndi.median_filter(f[..., k], 13) for k in range(3)], -1); r = f - g; v = 3.2 * np.median(np.abs(r)) * 1.48; limpo = (np.abs(g - m).max(-1) < lim) & (np.abs(r).max(-1) < v) & (np.abs(ndi.gaussian_filter(r, (0, 2, 0))).max(-1) < v / 2.6) & (np.abs(ndi.gaussian_filter(r, (2, 0, 0))).max(-1) < v / 2.6); h, w = P
     c = np.argwhere(ndi.uniform_filter(limpo.astype(float), (h, w), origin=(-(h // 2), -(w // 2)))[:-h, :-w] > .995); assert len(c) > 20, len(c); j = np.outer(np.hanning(h + 2)[1:-1], np.hanning(w + 2)[1:-1])[..., None]; z = np.zeros((ALT + h, W + w, 3)); q = np.zeros((ALT + h, W + w, 1))
     for y in range(0, ALT, h // 2):
@@ -225,12 +231,13 @@ def furnace(s):
     par, esc, chao, rod = s.cor(15, 50, 3), s.cor(20, 5, 1), s.cor(60, 462, 3), s.cor(615, 440, 1); gp, gt = grao(s, 0, 22, 34, 108, 16., (8, 10)), grao(s, 0, 300, 145, 440)
     s.pinta([s.ret(-114, -5, 2, 484)], s.campo(par, 0, 1.6) + gp, 0); s.pinta([s.faixa('e', linha((0, 402), (100, 372)), 470)], s.campo(par * 1.03 + 6, 0, 2) + gp, 30); s.pinta([[(3, -5), (3, 9), (-30, -5)]], s.campo(esc, 3, 2)); s.pingos([(-24, 70, 15, 0), (-62, 130, 15, 0), (-92, 60, 15, 0), (-84, 230, 15, 0), (-98, 330, 14, 0)], par * .62, .8, 3.6)
     s.pinta([[(-114, 436), (-60, 420), (-60, 484), (-114, 484)]], s.campo(rod, 3, 2)); s.pinta([s.faixa('e', linha((-114, 452), (0, 447)), 484)], s.campo(chao, 3.4, 4)); s.pinta([[(-114, 452), (-60, 436), (-60, 484), (-114, 484)]], s.campo(chao, 3.4, 4)); cola(s, 'e', 10, 100, some=16, alto=8)
-    # a chaminé: tijolo liso na cor de 1996, os rejuntes seguindo os medidos na borda e o fim da face clara, salpicado
+    # chimney. Use flat original brick color, align mortar lines to edge measurements and stipple
+    # the end of the light face.
     beira = curva([(3, 110.3), (-7, 121.6), (-17, 132.4), (-32, 151.4), (-48, 186), (-60, 230), (-68, 290), (-72, 360), (-74, 466)]); corpo = [np.vstack([beira, [[-60, 463], [3, 446.4]]])]; x = np.arange(W) + .5 - LADO; y = np.arange(ALT)[:, None] + .5
     pele = np.stack([np.interp(y, [110, 150, 250, 340, 445], v) for v in ((107, 107, 104, 107, 104), (114, 115, 111, 115, 112), (101, 102, 98, 102, 100))], -1); luz = np.array((158, 140, 116)); n = s.ruido(.75); d = x[None] - (1 - .29 * (y - 262))
     m = np.clip((np.clip(1.2 + np.minimum(d / 3, 1.5) - np.clip((y - 264) / 9, 0, None), -4, 3) + n * .9) * 1.6, 0, 1) * (y > 252) * np.clip(d / 2 + 1, 0, 1); s.pinta(corpo, (pele * (1 - m[..., None]) + luz * m[..., None]) * (s.campo((100, 100, 100), 0, 1.4) / 100) + gt, .5); J = np.array((82, 90, 76))
     F = [(135.1, -.14, 2.4), (156.8, -.1, 2.2), (164.1, -.15, 2.4), (184.2, -.06, 2.6), (206.7, -.1, 2.4), (225, -.04, 2.4), (251, -.02, 2.6), (297.4, -.2, 3.4), (311.2, -.14, 2.4), (321, -.05, 2.8), (328.6, .05, 2.2), (345.6, 0, 2.4), (359.6, -.02, 3.4), (400.8, -.05, 3.2), (413.4, 0, 3), (430.8, -.02, 2.4)]; bx = lambda v: float(np.interp(v, beira[:, 1], beira[:, 0])); alt = []
-    for k, (y0, inc, l) in enumerate(F):                    # cada fiada treme um pouco, como à mão
+    for k, (y0, inc, l) in enumerate(F):                    # give each course a slight hand-drawn wobble
         f = lambda q, y0=y0, inc=inc: y0 + inc * q; fim = next((q for q in np.arange(0, -80, -.5) if q < bx(f(q)) + 1), -72); X = np.linspace(2, fim, 7); Y = np.array([f(q) for q in X]) + np.r_[0, 0, s.r.normal(0, .35, 5)]; s.traco(list(zip(X, Y)), l, s.campo(J, 2, 2) + gt * .6, .9, .45, .95); alt.append((f, fim))
     T = [(-9,), (), (), (-20,), (-34,), (-12, -44), (-30,), (-52,), (-18, -50), (-34,), (-60, -10), (-26, -56), (-14, -46), (-36,), (-58, -8)]; T = dict(enumerate(T))
     for k in range(len(F) - 1):
@@ -273,19 +280,19 @@ def ponto_a_ponto(a, Y, X): return np.stack([ndi.map_coordinates(a[..., k], [Y -
 def lab_game(s):
     from lados_mato import enxerta, melhor, lado_todo
     X, Y = np.meshgrid(np.arange(640) + .5, np.arange(ALT) + .5); w = (np.clip((X - 631.5) / 5, 0, 1) * np.clip((Y - 396) / 14, 0, 1) * np.clip((474 - Y) / 14, 0, 1))[..., None]
-    s.F = s.F * (1 - w) + ponto_a_ponto(s.F, Y, np.minimum(X, 2 * 631.5 - X)) * w; s.a[:, LADO:LADO + 640] = s.F   # fiapo na última coluna, y 400–470: sai daqui e do fundo (fundos_mao)
-    F = s.F.copy()                                           # as manchas que tocam a borda saem da conta do tom, e depois cada uma ganha a outra metade
+    s.F = s.F * (1 - w) + ponto_a_ponto(s.F, Y, np.minimum(X, 2 * 631.5 - X)) * w; s.a[:, LADO:LADO + 640] = s.F   # remove the stray line at y 400–470 in the last column here and in the background (fundos_mao)
+    F = s.F.copy()                                           # exclude edge patches from tone estimation, then complete each one
     for l, L in (('e', ((258, 26), (320, 14))), ('d', ((85, 20), (290, 34)))):
         c = slice(0, 20) if l == 'e' else slice(-20, None)
         for y, m in L: a, b = y - m, min(y + m, ALT - 1); q = np.linspace(0, 1, b - a)[:, None, None]; s.F[a:b, c] = F[a - 6:a, c].mean(0) * (1 - q) + F[b - 2:b + 4, c].mean(0) * q
         x0, vira, dy = melhor(s, l, (312, 585), (0, -14, 14)); s.pinta([lado_todo(s, l)], enxerta(s, l, x0, dy, vira, some=36), 0)
     s.F[:] = F; X, Y = np.meshgrid(np.arange(W) + .5 - LADO, np.arange(ALT) + .5)
-    for l, x, y, a, b in (('e', 4, 258, 26, 24), ('e', 0, 319, 12, 14), ('d', 639, 85, 20, 20), ('d', 628, 289, 34, 32)):   # a metade que falta é a outra, virada em torno do centro da mancha; o centro é o que melhor casa a coluna da beira
+    for l, x, y, a, b in (('e', 4, 258, 26, 24), ('e', 0, 319, 12, 14), ('d', 639, 85, 20, 20), ('d', 628, 289, 34, 32)):   # rotate the visible half around the patch center that best matches the edge column
         e = 0. if l == 'e' else 640.; d = .5 if l == 'e' else -.5; v = np.arange(y - b * .7, y + b * .7); alvo = ponto_a_ponto(F, v, np.full(len(v), e + d)); f = lambda p: np.abs(ponto_a_ponto(F, 2 * p[1] - v, np.full(len(v), 2 * p[0] - e + d)) - alvo).mean()
         cx, cy = min(((p, q) for p in np.arange(x - 4, x + 4.1, .5) if (p >= 0 if l == 'e' else p <= 640) for q in np.arange(y - 5, y + 5.1, .5)), key=f)
         q = ponto_a_ponto(F, Y if y == 85 else 2 * cy - Y, 1280 - X if y == 85 else 2 * cx - X); m = np.clip(1.7 - 1.7 * np.hypot((X - cx) / a, (Y - cy) / b), 0, 1); m = (m * m * (3 - 2 * m) * ((X < 0) if l == 'e' else (X > 640)))[..., None]; s.a = s.a * (1 - m) + q * m
 
-JANELAS = [282, 300, 323, 302, 325, 333, 335, 346]   # vidro das janelas da Ante Room
+JANELAS = [282, 300, 323, 302, 325, 333, 335, 346]   # Ante Room window glass
 SALAS = dict(foyer=foyer, bathroom=bathroom, bedroom=bedroom, **{'hall-1': hall_1, 'hall-2': hall_2, 'hall-3': hall_3, 'lab-closet': lab_closet, 'hall-closet': hall_closet,
     'bedroom-1-closet': bedroom_1_closet, 'bedroom-2-closet': bedroom_2_closet, 'bedroom-2': bedroom_2, 'library': library, 'trophy-room': trophy_room, 'dining-room': dining_room, 'kitchen': kitchen,
     'ante-room': ante_room, 'furnace': furnace, 'game-room': game_room, 'laundry': laundry, 'pool': pool, 'green-house': green_house, 'lab-game': lab_game})

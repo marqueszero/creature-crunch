@@ -1,11 +1,12 @@
-# Rostos miúdos da Intro Lab Wide: bocas do menino e olhos dele e do Wesley mutante, uns 30 pontos de cabeça. As peças são transparentes em volta do traço. Ver amplo_tracos.py e comum_b.py.
+# Tiny Intro Lab Wide faces with heads about 30 points high. Draw the boy's mouths and the eyes of both the
+# boy and mutant Wesley. Keep the area around each stroke transparent. See amplo_tracos.py and comum_b.py.
 from tracos.comum_b import *
 FUNDO, LING, BR, DV = (92, 24, 40), (226, 104, 116), (250, 250, 250), (222, 230, 182)
 def aberta(cima, baixo, ling=None, g=.6, cor=FUNDO, tr=()):
-    """Boca pequena: lábio de cima e de baixo, da esquerda para a direita e de volta."""
+    """Small mouth. Trace the upper lip left to right and return along the lower lip."""
     A = liso(*cima); B = liso(cima[-1], *baixo, cima[0]); D = junta(A, B); return nova([(D, cor), *([(ling, LING)] if ling is not None else [])], [(D, g), *tr])
 def redonda(x, y, rx, ry, g, *pregas):
-    """«Ô»: beiço em volta e o buraco dentro."""
+    """Round “Ô” vowel shape with lips around the opening."""
     E = elipse(x, y, rx, ry, g); return nova([(E, FUNDO), (elipse(x - .05, y + ry * .42, rx * .5, ry * .36, g), LING)], [(junta(E, E[:1]), .62), *[(liso(*p), .45) for p in pregas]])
 def olho(x, y, rx, ry, g, px, py, pr, ps, cor=BR, t=.52):
     E = elipse(x, y, rx, ry, g); return [(E, cor), (elipse(px, py, pr, ps, g), PRETO)], [(junta(E, E[:1]), t)]
@@ -37,7 +38,7 @@ D = {
  382: por_cima([([(186.3, 304.2), (188.9, 303.6), (189.3, 306), (188.4, 306.7), (186.5, 306.6)], PELE), (elipse(188.6, 305.1, 1.55, .98, 4), PELE)], [(junta(elipse(188.6, 305.1, 1.55, .98, 4), elipse(188.6, 305.1, 1.55, .98, 4)[:1]), .6)]),
 }
 def bravo():
-    """388: olhos cortados pela sobrancelha franzida."""
+    """388. Clip the eyes to the furrowed brow."""
     base = D[388]; L = [(181.5, 297), (183.4, 297.2), (185.3, 298.2), (185.3, 299.8), (184.3, 301.2), (182.6, 301.1), (181.5, 299.4)]; R = [(186, 298.2), (187.4, 297), (189, 296.4), (189, 299.2), (188.3, 300.9), (187, 301), (186.1, 299.9)]; o = nova([(L, BR), (R, BR), (elipse(184.3, 299.2, .7, 1), PRETO), (elipse(187.1, 299.1, .62, 1), PRETO)], [(junta(L, L[:1]), .5), (junta(R, R[:1]), .5), (liso((177.4, 296.9), (179.6, 295.4), (182.4, 295.9), (185.6, 298)), .85), (liso((185.8, 298), (187.6, 296.3), (190.1, 295.3)), .85)])
     def f(u, c): a, b = base(u, c), o(u, c); return a * (1 - b[..., 3:]) + b
     return f

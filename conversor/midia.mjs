@@ -1,10 +1,10 @@
-// Converte a mídia do disco de 1996 no pacote do navegador (contrato em docs/pt/DESENHO.md).
+// Convert the 1996 disc media to the browser package described in docs/DESIGN.md.
 //
-//   node conversor/midia.mjs [--disco <ADVENTURE[CRUNCH]>] [--pacote <pasta>] [--temp <pasta>]
-//        [--cenas "Lab,Titles"] [--so dados|imagens|fundos|som] [--processos 3]
+//   node conversor/midia.mjs [--disco <ADVENTURE[CRUNCH]>] [--pacote <directory>] [--temp <directory>]
+//     [--cenas "Lab,Titles"] [--so dados|imagens|fundos|som] [--processos 3]
 //
-// midia.json sai sempre com todas as cenas; --cenas e --so limitam os outros arquivos.
-// Precisa de cwebp e ffmpeg no PATH.
+// midia.json always includes every scene. --cenas and --so limit the other files.
+// Requires cwebp and ffmpeg on PATH.
 import { pastaDaAventura, DISCO, PACOTE } from './pastas.mjs'
 import { mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -47,7 +47,7 @@ for (const n of escolhidas) if (!nomes.includes(n)) throw new Error(`cena descon
 const cenas = {}, soma = {}, avisos = [], medida = { mistura: 0, acimaDoAlfa: 0, erroVolta: 0, erroTela: 0 }
 const pastas = new Set()
 
-// Primeiro o que os outros esperam: midia.json inteiro e as máscaras.
+// Write the full midia.json and masks first so other steps can start.
 for (const nome of nomes) {
   const c = lerCena(op.disco, nome)
   if (pastas.has(c.midia.pasta)) throw new Error(`pasta repetida: ${c.midia.pasta}`)
