@@ -98,7 +98,11 @@ O clique segue o original: vale com o cursor à vista e diferente de 0 (o vazado
 
 Canais de vídeo, como no `INTERRUN.DLL`: cada cena tem um vetor de canais, e `PlayVideo` dá ao vídeo o menor lugar vago **na hora do comando**, mesmo que ele vá esperar. Quem recebe uma ordem é achado nessa hora, por camada e depois por lugar: `StopVideo` e `RestartVideo` contam os que esperam; `EndVideoLoop` só olha o que está no ar, e se o primeiro não é laço sem fim não faz nada.
 
-O que se pinta passa por `aVista`, em `motor/video.js` (23/12/2026), que só escolhe desenhos: relógio, clique, sons, sorteio e estado não sabem dela. O roteiro de 1996 começa a animação nova e solta a pose parada, que ainda fica um quadro ou mais na tela; outras vezes tira a pose um quadro antes de a nova mostrar o personagem. `aVista` esconde a figura repetida, adianta em um quadro a que faltava e cala o laço que o roteiro perdeu (o segundo Brian do Bathroom), enquanto o mesmo ator está na tela em vídeo mais novo. Vale nas duas artes. `criarJogo({ emDobro: true })` desliga. Prova: `node teste/dobro.mjs`, e com `--desligado` ele tem de acusar. Mudou o que um quadro mostra: `node ferramentas/capitulos.mjs` refaz só as imagens que mudaram.
+O que se pinta passa por `aVista`, em `motor/video.js`, que só escolhe desenhos. Relógio, clique, sons, sorteio e estado seguem iguais. O roteiro de 1996 começa a animação nova e solta a pose parada, que ainda fica um quadro ou mais na tela. Outras vezes tira a pose um quadro antes de a nova mostrar o personagem. `aVista` esconde a figura repetida e adianta em um quadro a que faltava.
+
+Um clique durante a entrada pode mandar encerrar uma pose que ainda espera para começar. Se o roteiro perdeu o canal, a pose continua à vista até outro vídeo assumir o personagem. Uma rotina sem desvios que encerra laços e toca um único vídeo indica quais atores aparecem juntos nele. Na saída, a pose antiga continua oculta se a nova já acabou e o fim da música vai trocar a cena. A pintura deduz isso do quadro atual, inclusive ao abrir um jogo salvo.
+
+Vale nas duas artes. `criarJogo({ emDobro: true })` desliga. A prova em `node teste/dobro.mjs` inclui cliques fixos na entrada, na porta e na caixa de areia. Com `--desligado`, o teste exige que os defeitos reapareçam. Se mudar uma miniatura, `node ferramentas/capitulos.mjs` refaz só as imagens que mudaram.
 
 `motor/socorro.js` devolve o cursor quando nenhuma ordem pendente vai devolvê-lo: segue a corrente (vídeo → aviso → rotina) e ignora música e temporizador de enfeite, que nunca acabam.
 

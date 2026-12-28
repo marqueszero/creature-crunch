@@ -122,8 +122,8 @@ export const camadas = (j, m) => aVista(j, m).flatMap(({ v, desenhos }) => desen
 export function aVista(j, m) {
   const pilha = emOrdem(m).map(v => { const secao = secaoDe(j, v.video); return { v, secao, desenhos: semSobra(v.video, desenhosDe(secao, v.quadro)) } })
   if (j.emDobro) return pilha
+  for (const p of pilha) if (!p.v.limite && p.desenhos.length && substituido(j, m, pilha, p.v)) p.desenhos = []
   // Process in start order. `velho` (old) started before `novo` (new).
-  for (const p of pilha) if (!p.v.limite && p.desenhos.length && pilha.some(o => o.v.fila > p.v.fila && o.desenhos.length && o.v.video.ator === p.v.video.ator && o.v.video.cena === p.v.video.cena) && perdido(j, p.v)) p.desenhos = []
   const comFigura = m.videos.map(v => pilha.find(p => p.v === v)).filter(p => p.desenhos.length)
   comFigura.forEach((velho, a) => {
     const parecidos = comunsDe(velho.secao), sai = saindo(velho), ultimo = sai && parado(velho)
@@ -161,28 +161,65 @@ export function saiu(j, v) {
 }
 
 /**
- * A click during an entrance can end a loop before it starts, missing the target. The channel variable then
- * points to the next video. This left two Brians on screen, one at the vase and one at the
- * door, until the player left.
- * Hide an abandoned loop only while a newer video shows the same actor. It may later be the only one left.
- * Require every command starting the loop to store the channel in a persistent variable and none to still hold
- * it. Ignore decorative loops with unsaved channels.
+ * EndVideoLoop can miss a queued pose. Keep painting it while its replacement waits, even if the
+ * script has already reassigned the channel. Once the action takes over, leave the old queue
+ * running for the script and hit testing. Derive the handoff from the current frame, including
+ * after restoring a save or skipping frames.
  */
-function perdido(j, v) {
-  if (!lacosGuardados(j.roteiro).has(chaveDe(v.video))) return false
-  const { aventura, cenas } = j.e.variaveis, daCena = cenas[v.video.cena]
+function substituido(j, m, pilha, v) {
+  const { guardados, acoes } = posesDoRoteiro(j.roteiro.dados)
+  const { cena, ator } = v.video, ref = guardados.get(chaveDe(v.video))
+  if (!ref) return false
+  const posterior = o => o.fila > v.fila && o.video.cena === cena
+  const novo = pilha.some(p => posterior(p.v) && p.v.video.ator === ator && p.desenhos.length)
+  const { aventura, cenas } = j.e.variaveis, daCena = cenas[cena]
+  if (!novo) {
+    if (v.pausado || m.esperas.some(o => o.alvo === v.fila || o.deps.includes(v.fila))) return false
+    // A joint movie owns its actors through its last frame, which may be empty.
+    const juntos = m.videos.some(o => posterior(o) && o.limite === 1 && !o.pausado && acoes.get(chaveDe(o.video))?.includes(ator))
+    if (!juntos && !jaSaiu(j, v, ref)) return false
+  }
   return ![aventura, daCena?.cena, ...Object.values(daCena?.atores ?? {})].some(t => t && Object.values(t).some(x => x?.canal === v.fila && x.meio === 'video'))
 }
-const lacos = new WeakMap() // script → looping videos whose channels every play command stores
-function lacosGuardados(roteiro) {
-  if (!lacos.has(roteiro)) {
-    const sim = new Set(), nao = new Set(), { aventura, cenas } = roteiro.dados
-    for (const rotinas of [aventura.rotinas, ...Object.values(cenas).flatMap(c => [c.rotinas, ...c.atores.map(a => a.rotinas)])]) for (const { comandos } of Object.values(rotinas)) for (const { c, para, args } of comandos) {
-      if (/^PlayVideo/.test(c) && !(args.Loops > 0) && args.Video.video) (para && para.de !== 'rotina' ? sim : nao).add(chaveDe(args.Video.video))
+
+/** The exit movie may finish before the scene changes. Require a newer, finished channel
+ * in the pose's own variable and a fade whose next command leaves this scene. */
+function jaSaiu(j, v, ref) {
+  const fade = j.e.som.fades[0], cena = v.video.cena
+  if (!fade?.para || fade.origem?.cena !== cena) return false
+  const fim = j.roteiro.rotina(fade.origem, 'FadeDoneInform')
+  if (fim?.comandos.find(o => !o.desligado)?.c !== 'GoToScenario') return false
+  const { aventura, cenas } = j.e.variaveis
+  const tabela = ref.de === 'aventura' ? aventura : ref.de === 'cena' ? cenas[cena]?.cena : cenas[cena]?.atores[ref.ator]
+  const atual = tabela?.[ref.nome]
+  return atual?.meio === 'video' && atual.canal > v.fila && !(atual.canal in j.e.fases)
+}
+
+/** Only count loops whose play commands always store their channel. A straight-line routine
+ * that ends poses and plays a single movie identifies its cast. Discard ambiguous uses. */
+const poses = new WeakMap() // shared script data → loop variables and actors in joint movies
+function posesDoRoteiro(dados) {
+  if (poses.has(dados)) return poses.get(dados)
+  const guardados = new Map(), ignorados = new Set(), acoes = new Map(), { aventura, cenas } = dados
+  for (const rotinas of [aventura.rotinas, ...Object.values(cenas).flatMap(c => [c.rotinas, ...c.atores.map(a => a.rotinas)])]) for (const { comandos } of Object.values(rotinas)) {
+    const ativos = comandos.filter(o => !o.desligado), videos = ativos.filter(o => /^PlayVideo/.test(o.c))
+    for (const { para, args } of videos) {
+      if (!args.Video.video) continue
+      const chave = chaveDe(args.Video.video)
+      if (!(args.Loops > 0)) {
+        const ref = guardados.get(chave)
+        if (para && para.de !== 'rotina' && (!ref || (ref.de === para.de && ref.ator === para.ator && ref.nome === para.nome))) guardados.set(chave, para)
+        else ignorados.add(chave)
+      }
+      const atores = videos.length === 1 && args.Loops === 1 && !ativos.some(o => /^If/.test(o.c))
+        ? ativos.filter(o => o.c === 'EndVideoLoop' && o.args.Video.video?.cena === args.Video.video.cena).map(o => o.args.Video.video.ator) : []
+      acoes.set(chave, acoes.has(chave) ? acoes.get(chave).filter(a => atores.includes(a)) : atores)
     }
-    lacos.set(roteiro, new Set([...sim].filter(k => !nao.has(k))))
   }
-  return lacos.get(roteiro)
+  for (const k of ignorados) guardados.delete(k)
+  const resultado = { guardados, acoes }
+  poses.set(dados, resultado)
+  return resultado
 }
 const chaveDe = v => `${v.cena}/${v.arquivo}/${v.secao}`
 

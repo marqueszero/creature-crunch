@@ -4,11 +4,12 @@
 //   node teste/dobro.mjs [--juntos 8] [--receitas file] [--lista output.json]    Exit 1 on a match.
 //   node teste/dobro.mjs --desligado    Disable the fix and exit 1 if no issue is detected.
 // Play to the credits in both languages, try every target with both buttons at each step and click as soon as
-// the cursor returns. Stress entrances that lose loops. --receitas adds paths from
+// the cursor returns. Check fixed regressions separately from the random sample. --receitas adds paths from
 // ferramentas/momentos-acha.mjs. Requires dwebp like tela.mjs.
 // Treat figures as identical if they share a drawing or one contains the other with matching colors on two
 // thirds of the pixels at first overlap. Keep that decision until one leaves. Exclude mouths or eyes over
 // bodies, foreground objects and crossing characters.
+import assert from 'node:assert/strict'
 import { execFileSync, spawn } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -63,6 +64,7 @@ function figuras(pacote) {
 // ---------- inspect every frame ----------
 function criarVigia(pacote) {
   const f = figuras(pacote), casos = new Map(), perdidos = new Map(), sumicos = new Map(), nome = v => `${v.video.ator}#${v.video.secao}`
+  const sairam = new WeakSet() // queue objects are unique to a playthrough, unlike their IDs
   let quadros = 0, juntos = new Map(), desde = new Map(), cenaAntes = null, ultimo = null, repete = [], antes = [], vazios = []
   const anota = (onde, chave, dados) => { const c = onde.get(chave) ?? { ...dados, quadros: 0 }; c.quadros++; onde.set(chave, c); repete.push(c) }
   function ver(j, de) {
@@ -82,8 +84,8 @@ function criarVigia(pacote) {
       if (mesma) anota(casos, `${x.f.cena}: ${nome(x.v)} + ${nome(y.v)}`, { quadro: e.quadros, de, desenhos: `${x.desenhos} + ${y.desenhos}` })
     }
     juntos = agora
-    const vivos = L.filter(p => !p.v.limite && !p.v.pausado), mesmoAtor = (x, y) => x.v.video.ator === y.v.video.ator && x.v.video.cena === y.v.video.cena
-    for (const [a, x] of vivos.entries()) for (const y of vivos.slice(a + 1)) if (mesmoAtor(x, y) && desde.get(x.v.fila) !== desde.get(y.v.fila)) anota(perdidos, `${x.f.cena}: ${nome(x.v)} + ${nome(y.v)}`, { quadro: e.quadros, de, desenhos: `${x.desenhos} + ${y.desenhos}` })
+    const vivos = L.filter(p => !p.v.limite && !p.v.pausado), mesmoAtor = (x, y) => x.video.ator === y.video.ator && x.video.cena === y.video.cena
+    for (const [a, x] of vivos.entries()) for (const y of vivos.slice(a + 1)) if (mesmoAtor(x.v, y.v) && desde.get(x.v.fila) !== desde.get(y.v.fila)) anota(perdidos, `${x.f.cena}: ${nome(x.v)} + ${nome(y.v)}`, { quadro: e.quadros, de, desenhos: `${x.desenhos} + ${y.desenhos}` })
     // Detect a gap if a departing figure has no replacement until a paused video covers it or
     // appears inside it next frame.
     const cobre = (o, ds) => ds.length > 0 && f.cruza(o.f, f.mascara(o.f.cena, ds)) >= SOBRA * o.f.n, eram = new Map(antes.map(p => [p.v.canal, p.desenhos])), andavam = new Set(antes.filter(p => p.andava).map(p => p.v.canal))
@@ -94,15 +96,101 @@ function criarVigia(pacote) {
     vazios = antes.filter(o => o.f.n >= DENTRO && !pilha.some(p => p.v.canal === o.v.canal) && !L.some(p => p.desenhos.some(d => o.desenhos.includes(d))) && !cobre(o, L.filter(p => p.f.cena === o.f.cena).flatMap(novos)))
       .map(o => ({ ...o, quietos: new Map(pilha.filter(p => !p.v.pausado && !novos(p).length && !andavam.has(p.v.canal)).map(p => [p.v.canal, String(p.desenhos)])) }))
     antes = L.map(p => ({ ...p, andava: !p.v.pausado }))
-    // Check that each hidden figure remains represented by a replacement video or, for a loop,
-    // the same actor elsewhere.
+    // Check coverage independently of the script analysis in the painter.
+    function representado(p) {
+      const { v } = p, { cena, arquivo } = v.video
+      if (v.limite || v.pausado || p.desenhos.length) return false
+      const outros = L.filter(o => mesmoAtor(o.v, v))
+      for (const o of outros) {
+        if (o.f.n >= DENTRO) return true
+        // A talking mouth may be tiny. Count its body if another movie actually draws it.
+        const corpo = tudo.find(x => x.v === o.v).desenhos.filter(d => L.some(x => x.f.cena === cena && x.desenhos.includes(d)))
+        if (f.mascara(cena, corpo).n >= DENTRO) return true
+      }
+      if (outros.length) return false
+      // A joint action has the actor's next pose queued directly behind it.
+      const m = e.midias[e.cena]
+      if (m.esperas.some(o => o.faz === 'tocarVideo' && !o.voltas && mesmoAtor(v, o) &&
+        L.some(x => x.v.fila > v.fila && x.v.fila < o.fila && x.f.cena === cena && x.v.limite === 1 && !x.v.pausado && o.deps.includes(x.v.fila)))) return true
+      // An exit has no return pose. Require a drawing shared with the actor and remember the
+      // last frame of that movie through the following fade, only for this particular loop.
+      const filmes = pacote.midia.cenas[cena].videos[arquivo]
+      for (const o of pilha) if (o.v.fila > v.fila && o.v.video.cena === cena && o.v.informa && o.v.limite === 1 && !o.v.pausado) {
+        const ids = new Set(o.secao.faixas.flat().map(([d]) => d))
+        if (!filmes.some(s => s.faixas.some(t => t.some(([d]) => d >= 0 && ids.has(d))))) continue
+        if (o.v.quadro === o.secao.quadros - 1 && !tudo.find(x => x.v === o.v).desenhos.length) sairam.add(v)
+        if (o.desenhos.length || sairam.has(v)) return true
+      }
+      return sairam.has(v) && e.som.fades[0]?.para
+    }
     if (!op.desligado) for (const [i, p] of pilha.entries()) {
-      const tirou = tudo[i].desenhos.filter(d => !p.desenhos.includes(d)); if (!tirou.length || (!p.v.limite && !p.v.pausado && !p.desenhos.length && L.some(o => mesmoAtor(o, p) && o.f.n >= DENTRO))) continue
+      const tirou = tudo[i].desenhos.filter(d => !p.desenhos.includes(d)); if (!tirou.length || representado(p)) continue
       const { cena } = p.v.video, resto = L.filter(o => o.v.video.cena === cena).flatMap(o => o.desenhos), t = f.mascara(cena, tirou), n = t.n
       if (n && (!resto.length || f.cruza(t, f.mascara(cena, resto)) < SOBRA * n)) anota(sumicos, `${cena}: ${nome(p.v)}`, { quadro: e.quadros, de, desenhos: `${tirou}` })
     }
   }
   return { ver, resultado: () => ({ quadros, casos: [...casos], perdidos: [...perdidos], sumicos: [...sumicos] }) }
+}
+
+// ---------- fixed regressions ----------
+// Start at a 1996 playthrough checkpoint. Pin the door and litter box sequences and the two
+// impatient runs that exposed the small-mouth false positive with seven and six workers.
+const FIXOS = [
+  { nome: 'porta', i: 34, h: [[13244, 60, 4], [13532, 32, 130], [13612, 32, 130], [13825, 32, 130]], inicio: 13828, duracao: 71 },
+  { nome: 'areia', i: 34, h: [[13244, 60, 4], [13532, 578, 18], [13612, 466, 410], [13740, 466, 410]], inicio: 13756, duracao: 333 },
+  { nome: 'touro', i: 34, h: [[13244, 60, 4], [13540, 479, 105], [13621, 48, 415], [13732, 544, 196], [13732, 121, 292, 'd'], [13732, 66, 302]], inicio: 13756, duracao: 2 },
+  { nome: 'touro', i: 85, h: [[23742, 60, 4], [24037, 447, 421], [24107, 425, 26], [24177, 59, 286], [24296, 530, 233, 'd'], [24313, 56, 288]], inicio: 24326, duracao: 2 },
+]
+
+function fixos(pacote, pontos) {
+  for (const { nome, i, h, inicio, duracao } of FIXOS) {
+    const j = criarJogo(pacote), vigia = criarVigia(pacote), de = `fixo ${nome} ${i}`
+    j.restaurar(pontos[i].estado)
+    let n = 0, copias = 0, pose = 0, entrada = 0
+    while (j.estado().quadros < inicio + duracao) {
+      const q = j.estado().quadros
+      while (h[n]?.[0] === q) {
+        const [, x, y, b] = h[n++]
+        assert.ok(j.ponteiro({ x, y, botao: b === 'd' ? 'direito' : 'esquerdo' }).aceito, `${de}: clique ${q}`)
+        atender(j)
+      }
+      assert.ok(!j.fim(), de)
+      vigia.ver(j, de)
+      if (j.estado().cena === 'Bathroom') {
+        const pilha = j.aVista(), tem = (ator, secao = 0) => pilha.some(p => p.v.video.ator === ator && p.v.video.secao === secao && p.desenhos.length)
+        // Follow the actual body track on the disc, including the empty last exit frame.
+        const corpo = (ator, faixa) => {
+          const p = pilha.find(o => o.v.video.ator === ator)
+          assert.ok(p, `${de}: ${ator} ${q}`)
+          let t = p.v.quadro
+          const [d] = p.secao.faixas.at(faixa).find(([, n]) => (t -= n) < 0)
+          if (d >= 0) assert.ok(pilha.some(o => o.desenhos.includes(d)), `${de}: desenho ${d} em ${q}`)
+        }
+        const vaso = tem('Home Position Brian', 1)
+        if (tem('Home Position Wesley', 5)) { assert.ok(vaso, `${de}: pose ${q}`); pose++ }
+        if (tem('Toilet Entrance')) { corpo('Toilet Entrance', 0); assert.equal(vaso, !!op.desligado, `${de}: entrada ${q}`); entrada++ }
+        if (q >= inicio) {
+          if (vaso) copias++
+          if (nome === 'touro') {
+            // The door movie draws the body (39), the speaking video adds a small mouth (200).
+            const ds = j.quadro().camadas.map(([, d]) => d)
+            assert.equal(ds.filter(d => d === 39).length, op.desligado ? 2 : 1, `${de}: corpo ${q}`)
+            assert.ok(ds.includes(200), `${de}: boca ${q}`)
+          } else if (nome === 'areia') corpo('Kitty Litter', -1)
+          else if (q < inicio + 23) corpo('Door Exit', 0)
+        }
+      } else assert.ok(q < inicio, `${de}: saiu cedo ${q}`)
+      j.avancar(); atender(j)
+    }
+    assert.equal(n, h.length)
+    assert.equal(pose, i === 34 ? 48 : 96)
+    assert.equal(entrada, 75)
+    assert.equal(copias, op.desligado ? duracao : 0, de)
+    if (nome === 'porta') assert.equal(j.estado().cena, 'Bedroom 2')
+    const { casos, perdidos, sumicos } = vigia.resultado()
+    if (!op.desligado) assert.deepEqual([...casos, ...perdidos, ...sumicos], [], de)
+    console.log(`${de}: vaso em ${copias}/${duracao} quadros da ação, pose mantida por ${pose} quadros`)
+  }
 }
 
 // ---------- playthroughs ----------
@@ -119,6 +207,7 @@ function medir(parte, partes) {
   }
   const pontos = pontosDaPartida(pacote), cenas = Map.groupBy(pontos.map((p, i) => ({ ...p, i })), p => p.cena), carga = Array(partes - PEDACOS).fill(0), minhas = new Set()
   for (const [cena, l] of [...cenas].sort((a, b) => b[1].length - a[1].length)) { const k = carga.indexOf(Math.min(...carga)); carga[k] += l.length; if (k === parte - PEDACOS) minhas.add(cena) }
+  if (parte === PEDACOS) fixos(pacote, pontos)
   let jogadas = 0, acaso = 7
   const sorteia = n => { acaso = Math.imul(acaso, 1103515245) + 12345 & 0x7fffffff; return Math.floor(acaso / 0x80000000 * n) }
   const quieto = j => { const e = j.estado(), m = e.midias[e.cena]; return j.livre() && !m.esperas.length && !m.avisos.length }
